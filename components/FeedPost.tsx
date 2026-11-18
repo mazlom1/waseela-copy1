@@ -58,8 +58,41 @@ export function FeedPost({
   useEffect(() => {
     if (!photoPath) return undefined;
     let active = true;
+    async function downloadPhoto(path: string) {
+      const { data, error } = await bilt.storage.from('feed-attachments').download(path);
+      if (error) {
+        reportPhoto('authenticated download failed', {
+          status: 'status' in error ? Number(error.status) || null : null,
+        });
+        if (active) setPhotoError(true);
+        return;
+      }
+      const reader = new FileReader();
+      reader.addEventListener(
+        'error',
+        () => {
+          reportPhoto('image decoding failed');
+          if (active) setPhotoError(true);
+        },
+        { once: true },
+      );
+      reader.addEventListener(
+        'load',
+        () => {
+          if (!active) return;
+          if (typeof reader.result === 'string') setUrl(reader.result);
+          else setPhotoError(true);
+        },
+        { once: true },
+      );
+      reader.readAsDataURL(data);
+    }
     async function loadPhoto(path: string) {
       try {
+        if (photoAttempt % 2 === 1) {
+          await downloadPhoto(path);
+          return;
+        }
         const { data, error: signingError } = await bilt.storage
           .from('feed-attachments')
           .createSignedUrl(path, 300);
@@ -171,6 +204,12 @@ export function FeedPost({
           onError={() => {
             setPhotoError(true);
             reportPhoto('image render failed');
+            if (photoAttempt === 0) {
+              setUrl('');
+              setPhotoError(false);
+              setPhotoAttempt(1);
+            }
+            if (!diagnostics || !url.startsWith('https://')) return;
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 10000);
             void fetch(url, { signal: controller.signal, credentials: 'omit' })

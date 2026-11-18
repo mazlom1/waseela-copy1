@@ -62,7 +62,11 @@ export function GroupSpace({ id }: { id: string }) {
         } else if (selected) S('');
         return true;
       } catch (e) {
-        E((e as { message: string }).message);
+        E(
+          e && typeof e === 'object' && 'message' in e && typeof e.message === 'string'
+            ? e.message
+            : 'تعذر إكمال العملية',
+        );
         return false;
       } finally {
         B(false);

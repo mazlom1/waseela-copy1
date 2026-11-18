@@ -7,15 +7,15 @@ import { bilt } from '@/lib/bilt';
 import { Action, Copy } from './SocialShell';
 
 const bucket = bilt.storage.from('profile-images');
+async function sign(path: string | null) {
+  if (!path) return null;
+  const result = await bucket.createSignedUrl(path, 300);
+  if (result.error) throw result.error;
+  return result.data.signedUrl;
+}
 export async function loadProfile(id: string) {
   const { data, error } = await bilt.from('profiles').select('*').eq('id', id).single();
   if (error) throw error;
-  async function sign(path: string | null) {
-    if (!path) return null;
-    const result = await bucket.createSignedUrl(path, 300);
-    if (result.error) throw result.error;
-    return result.data.signedUrl;
-  }
   const [avatar, cover] = await Promise.all([sign(data.avatar_path), sign(data.cover_path)]);
   return { data, avatar, cover };
 }

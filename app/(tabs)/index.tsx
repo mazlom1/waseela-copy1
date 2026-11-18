@@ -28,7 +28,7 @@ export default function Home() {
   const [paging, setPaging] = useState(false);
   const [posts, S] = useState<FeedRow[]>([]),
     [body, T] = useState(''),
-    [error, E] = useState(''),
+    [feedError, E] = useState(''),
     [busy, B] = useState(false),
     [loading, L] = useState(true);
   const refresh = useCallback(
@@ -169,9 +169,9 @@ export default function Home() {
               />
             </Panel>
           )}
-          {error ? (
+          {feedError ? (
             <Panel>
-              <Copy>{error}</Copy>
+              <Copy>{feedError}</Copy>
               <Action label="إعادة المحاولة" onPress={() => void refresh()} />
             </Panel>
           ) : loading ? (
@@ -202,7 +202,7 @@ export default function Home() {
               <Empty text={post ? 'هذا المنشور غير متاح.' : 'اكتب أول منشور ليظهر هنا.'} />
             </Panel>
           )}
-          {!loading && !error && more && posts.length > 0 && (
+          {!loading && !feedError && more && posts.length > 0 && (
             <Action
               secondary
               disabled={paging}
@@ -228,7 +228,8 @@ export default function Home() {
       <Panel>
         <Copy large>اختصارات</Copy>
         <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
-          {(Object.keys(sections) as Section[])
+          {Object.keys(sections)
+            .filter((key): key is Section => Object.hasOwn(sections, key))
             .filter(
               (key) => !['friends', 'groups', 'videos', 'notifications', 'profile'].includes(key),
             )
