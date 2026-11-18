@@ -15,22 +15,23 @@ export const sections = {
   profile: 'الملف الشخصي',
 } as const;
 export type Section = keyof typeof sections;
+function rows(result: {
+  data: { id: string; label: string }[] | null;
+  error: { message: string } | null;
+}) {
+  if (result.error) throw new Error(result.error.message);
+  return result.data ?? [];
+}
+
 export async function loadSection(section: Section, id: string, term: string) {
-  const rows = (result: {
-    data: { label: string }[] | null;
-    error: { message: string } | null;
-  }) => {
-    if (result.error) throw new Error(result.error.message);
-    return result.data ?? [];
-  };
   switch (section) {
     case 'groups':
-      return rows(await bilt.from('groups').select('label:name').limit(50));
+      return rows(await bilt.from('groups').select('id,label:name').limit(50));
     case 'messages':
       return rows(
         await bilt
           .from('messages')
-          .select('label:body')
+          .select('id,label:body')
           .order('created_at', { ascending: false })
           .limit(50),
       );
@@ -38,12 +39,12 @@ export async function loadSection(section: Section, id: string, term: string) {
       return rows(
         await bilt
           .from('notifications')
-          .select('label:body')
+          .select('id,label:body')
           .order('created_at', { ascending: false })
           .limit(50),
       );
     case 'profile':
-      return rows(await bilt.from('profiles').select('label:name').eq('id', id));
+      return rows(await bilt.from('profiles').select('id,label:name').eq('id', id));
     case 'friends': {
       const { data, error } = await bilt
         .from('friendships')
@@ -54,7 +55,7 @@ export async function loadSection(section: Section, id: string, term: string) {
       return rows(
         await bilt
           .from('profiles')
-          .select('label:name')
+          .select('id,label:name')
           .in(
             'id',
             (data ?? []).map((row) => (row.owner_id === id ? row.target_id : row.owner_id)),
@@ -64,7 +65,11 @@ export async function loadSection(section: Section, id: string, term: string) {
     case 'search':
       return term
         ? rows(
-            await bilt.from('profiles').select('label:name').ilike('name', `%${term}%`).limit(50),
+            await bilt
+              .from('profiles')
+              .select('id,label:name')
+              .ilike('name', `%${term}%`)
+              .limit(50),
           )
         : [];
     default:

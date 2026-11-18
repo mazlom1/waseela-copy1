@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { Action, Copy, Empty, Loading, Panel, Shell, useSession } from './SocialShell';
 import { People } from './People';
+import { LocalGames } from './LocalGames';
 import { GroupSpace } from './GroupSpace';
 import { ProfileDetails, loadProfile } from './ProfileDetails';
 import { bilt } from '@/lib/bilt';
@@ -19,7 +20,7 @@ export function SocialSection({ section }: { section: Section }) {
   const session = useSession();
   const id = session?.user.id;
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof loadProfile>>>();
-  const [rows, R] = useState<{ label: string }[]>([]),
+  const [rows, R] = useState<Awaited<ReturnType<typeof loadSection>>>([]),
     [error, E] = useState(''),
     [loading, L] = useState(true),
     [busy, B] = useState(false),
@@ -66,7 +67,9 @@ export function SocialSection({ section }: { section: Section }) {
     <Shell>
       <Panel>
         <Copy large>{sections[section]}</Copy>
-        {section === 'help' ? (
+        {section === 'games' ? (
+          <LocalGames />
+        ) : section === 'help' ? (
           <Copy>
             للمساعدة في الوصول إلى حسابك، تأكد من البريد الإلكتروني وابحث عن رمز التحقق في البريد غير
             المرغوب فيه.
@@ -105,9 +108,9 @@ export function SocialSection({ section }: { section: Section }) {
                   disabled={busy}
                   onPress={() => {
                     B(true);
-                    void bilt.auth.signOut().then(({ error }) => {
+                    void bilt.auth.signOut().then(({ error: signOutError }) => {
                       B(false);
-                      if (error) E(error.message);
+                      if (signOutError) E(signOutError.message);
                       else router.replace('/');
                     });
                   }}
@@ -127,7 +130,7 @@ export function SocialSection({ section }: { section: Section }) {
                 />
               </>
             ) : rows.length ? (
-              rows.map((row, index) => <Copy key={`${index}:${row.label}`}>{row.label}</Copy>)
+              rows.map((row) => <Copy key={row.id}>{row.label}</Copy>)
             ) : (
               <Empty text={empty[section] ?? 'هذا القسم غير متاح بعد.'} />
             )}
