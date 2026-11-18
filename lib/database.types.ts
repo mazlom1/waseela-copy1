@@ -308,16 +308,28 @@ declare module '@biltme/backend' {
             id: string
             name: string
             private: boolean
+            bio: string
+            city: string
+            avatar_path: string | null
+            cover_path: string | null
           }
           Insert: {
             id: string
             name: string
             private?: boolean
+            bio?: string
+            city?: string
+            avatar_path?: string | null
+            cover_path?: string | null
           }
           Update: {
             id?: string
             name?: string
             private?: boolean
+            bio?: string
+            city?: string
+            avatar_path?: string | null
+            cover_path?: string | null
           }
           Relationships: []
         }

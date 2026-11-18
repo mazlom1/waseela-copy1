@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { Input } from 'heroui-native';
 import { Action, Copy, Empty, Loading, Panel, Shell, useSession } from './SocialShell';
+import { ProfileDetails, loadProfile } from './ProfileDetails';
 import { bilt } from '@/lib/bilt';
 import { loadSection, sections, type Section } from '@/lib/social';
 const empty: Partial<Record<Section, string>> = {
@@ -16,7 +17,7 @@ const empty: Partial<Record<Section, string>> = {
 export function SocialSection({ section }: { section: Section }) {
   const session = useSession();
   const id = session?.user.id;
-  const name = String(session?.user.user_metadata.name || 'عضو واصله').slice(0, 80);
+  const [profile, setProfile] = useState<Awaited<ReturnType<typeof loadProfile>>>();
   const [rows, R] = useState<{ label: string }[]>([]),
     [term, T] = useState(''),
     [error, E] = useState(''),
@@ -33,7 +34,8 @@ export function SocialSection({ section }: { section: Section }) {
           const result = await bilt.from('profiles').select('private').eq('id', id).maybeSingle();
           if (result.error) throw result.error;
           P(result.data?.private ?? false);
-        } else R(await loadSection(section, id, query));
+        } else if (section === 'profile') setProfile(await loadProfile(id));
+        else R(await loadSection(section, id, query));
       } catch (e) {
         E(typeof e === 'object' && e && 'message' in e ? String(e.message) : 'تعذّر تحميل الصفحة.');
       } finally {
@@ -50,7 +52,12 @@ export function SocialSection({ section }: { section: Section }) {
   async function toggle() {
     if (!id) return;
     B(true);
-    const { error } = await bilt.from('profiles').upsert({ id, name, private: !privacy });
+    const { error } = await bilt
+      .from('profiles')
+      .update({ private: !privacy })
+      .eq('id', id)
+      .select('id')
+      .single();
     if (error) E(error.message);
     else P(!privacy);
     B(false);
@@ -120,7 +127,9 @@ export function SocialSection({ section }: { section: Section }) {
               </>
             ) : section === 'profile' ? (
               <>
-                <Copy>{rows[0]?.label ?? name}</Copy>
+                {profile?.data.id === id && profile && (
+                  <ProfileDetails profile={profile} refresh={refresh} />
+                )}
                 <Action
                   secondary
                   label="الإعدادات"

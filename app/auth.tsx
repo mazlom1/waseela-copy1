@@ -6,6 +6,8 @@ import { bilt } from '@/lib/bilt';
 export default function Auth() {
   const { mode } = useLocalSearchParams<{ mode: string }>();
   const signup = mode === 'register';
+  const [recovery, setRecovery] = useState(false);
+  const [verified, setVerified] = useState(false);
   const [email, E] = useState(''),
     [password, P] = useState(''),
     [name, N] = useState(''),
@@ -19,6 +21,29 @@ export default function Auth() {
     F('');
     try {
       const address = email.trim();
+      if (recovery) {
+        if (verified) {
+          const changed = await bilt.auth.updateUser({ password });
+          if (changed.error) throw changed.error;
+          const logout = await bilt.auth.signOut();
+          if (logout.error) throw logout.error;
+          setRecovery(false);
+          setVerified(false);
+          V(false);
+          P('');
+          T('');
+          return;
+        }
+        const response = verify
+          ? await bilt.auth.verifyOtp({ email: address, token, type: 'recovery' })
+          : await bilt.auth.resetPasswordForEmail(address);
+        if (response.error) throw response.error;
+        if (verify) {
+          setVerified(true);
+          P('');
+        } else V(true);
+        return;
+      }
       const result = verify
         ? await bilt.auth.verifyOtp({ email: address, token, type: 'signup' })
         : signup
@@ -51,8 +76,25 @@ export default function Auth() {
       <Stack.Screen options={{ title }} />
       <Brand />
       <Panel>
-        <Copy large>{verify ? 'تأكيد البريد الإلكتروني' : title}</Copy>
-        {verify ? (
+        <Copy large>
+          {verified
+            ? 'كلمة مرور جديدة'
+            : verify
+              ? 'تأكيد البريد الإلكتروني'
+              : recovery
+                ? 'إعادة تعيين كلمة المرور'
+                : title}
+        </Copy>
+        {verified ? (
+          <Input
+            accessibilityLabel="كلمة مرور جديدة"
+            placeholder="كلمة مرور جديدة"
+            value={password}
+            onChangeText={P}
+            secureTextEntry
+            autoComplete="new-password"
+          />
+        ) : verify ? (
           <Input
             accessibilityLabel="رمز التحقق"
             placeholder="رمز التحقق"
@@ -81,25 +123,61 @@ export default function Auth() {
               autoCapitalize="none"
               keyboardType="email-address"
             />
-            <Input
-              accessibilityLabel="كلمة المرور"
-              placeholder="كلمة المرور"
-              value={password}
-              onChangeText={P}
-              secureTextEntry
-            />
+            {!recovery && (
+              <Input
+                accessibilityLabel="كلمة المرور"
+                placeholder="كلمة المرور"
+                value={password}
+                onChangeText={P}
+                secureTextEntry
+              />
+            )}
           </>
         )}
         {!!error && <Copy>{error}</Copy>}
         <Action
-          label={pending ? 'جارٍ الإرسال…' : verify ? 'تأكيد' : title}
+          label={
+            pending
+              ? 'جارٍ الإرسال…'
+              : verified
+                ? 'حفظ كلمة المرور'
+                : verify
+                  ? 'تأكيد'
+                  : recovery
+                    ? 'إرسال الرمز'
+                    : title
+          }
           disabled={
             pending ||
-            (verify ? token.length !== 6 : !email.trim() || !password || (signup && !name.trim()))
+            (verified
+              ? password.length < 8
+              : verify
+                ? !/^\d{6}$/.test(token)
+                : !email.trim() ||
+                  (!recovery && (!password || (signup && (!name.trim() || password.length < 8)))))
           }
           onPress={() => void submit()}
         />
-        <Action secondary label="العودة للرئيسية" onPress={() => router.replace('/')} />
+        {!signup && !verify && !recovery && (
+          <Action
+            secondary
+            disabled={pending}
+            label="نسيت كلمة المرور؟"
+            onPress={() => {
+              setRecovery(true);
+              F('');
+              P('');
+            }}
+          />
+        )}
+        {!verified && (
+          <Action
+            secondary
+            disabled={pending}
+            label="العودة للرئيسية"
+            onPress={() => router.replace('/')}
+          />
+        )}
       </Panel>
     </Shell>
   );
