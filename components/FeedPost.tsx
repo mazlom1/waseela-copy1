@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Share, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Link, useLocalSearchParams } from 'expo-router';
 
-import { Input, PressableFeedback } from 'heroui-native';
+import { Input, Button } from 'heroui-native';
 import { Action, Copy, Panel } from '@/components/SocialShell';
 import { bilt } from '@/lib/bilt';
 import type { Tables } from '@biltme/backend';
@@ -40,7 +40,7 @@ export function FeedPost({
       active = false;
     };
   }, [avatarPath]);
-  const openProfile = () => router.push({ pathname: '/member', params: { id: post.owner_id } });
+  const profileHref = { pathname: '/member', params: { id: post.owner_id } } as const;
   const [draft, setDraft] = useState(post.body);
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [reply, setReply] = useState<Comment | null>(null);
@@ -167,19 +167,19 @@ export function FeedPost({
     <Panel>
       <View className="flex-row items-center gap-2">
         {avatarPath && avatar && (
-          <PressableFeedback
-            accessibilityRole="link"
-            accessibilityLabel="فتح الملف الشخصي"
-            onPress={openProfile}
-          >
+          <Link href={profileHref} push accessibilityLabel="فتح الملف الشخصي">
             <Image
               source={{ uri: avatar }}
               resizeMode="cover"
               style={{ width: 44, height: 44, borderRadius: 22 }}
             />
-          </PressableFeedback>
+          </Link>
         )}
-        <Action secondary label={post.profiles?.name ?? 'عضو واصله'} onPress={openProfile} />
+        <Link href={profileHref} push asChild>
+          <Button variant="secondary">
+            <Button.Label>{post.profiles?.name ?? 'عضو واصله'}</Button.Label>
+          </Button>
+        </Link>
       </View>
       <Copy>{new Date(post.created_at).toLocaleString('ar')}</Copy>
       {editing ? (
