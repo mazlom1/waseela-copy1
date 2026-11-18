@@ -185,7 +185,9 @@ export default function Home() {
                 changed={async () => {
                   const { data, error } = await bilt
                     .from('posts')
-                    .select('*,profiles:profiles!posts_owner_id_fkey(name,bio,city),likes(owner_id)')
+                    .select(
+                      '*,profiles:profiles!posts_owner_id_fkey(name,bio,city),likes(owner_id)',
+                    )
                     .eq('id', row.id)
                     .maybeSingle();
                   if (error) throw new Error(error.message);

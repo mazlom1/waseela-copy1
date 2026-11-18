@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Linking, Platform, Share, View } from 'react-native';
 import { createURL } from 'expo-linking';
 import { Input } from 'heroui-native';
@@ -30,6 +30,29 @@ export function FeedPost({
   const [reply, setReply] = useState<Comment | null>(null);
   const [text, setText] = useState('');
   const [url, setUrl] = useState('');
+  const [photoError, setPhotoError] = useState(false);
+  const [photoAttempt, setPhotoAttempt] = useState(0);
+  const photoPath = post.attachment_kind === 'photo' ? post.attachment_path : null;
+  useEffect(() => {
+    if (!photoPath) return undefined;
+    let active = true;
+    async function loadPhoto(path: string) {
+      try {
+        const { data, error: signingError } = await bilt.storage
+          .from('feed-attachments')
+          .createSignedUrl(path, 300);
+        if (signingError) throw signingError;
+        if (active) setUrl(data.signedUrl);
+      } catch {
+        if (active) setPhotoError(true);
+      }
+    }
+    void loadPhoto(photoPath);
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react/exhaustive-effect-dependencies -- Retrying must re-sign the same path.
+  }, [photoPath, photoAttempt]);
   const liked = post.likes.some((like) => like.owner_id === userId);
   async function run(work: () => Promise<void>) {
     if (busy) return;
@@ -78,31 +101,45 @@ export function FeedPost({
       ) : (
         <Copy>{post.body}</Copy>
       )}
-      {post.attachment_path &&
-        (url && post.attachment_kind === 'photo' ? (
-          <Image
-            source={{ uri: url }}
-            accessibilityLabel="صورة المنشور"
-            style={{ width: '100%', height: 240 }}
-            resizeMode="contain"
-          />
-        ) : (
+      {photoPath && photoError && (
+        <>
+          <Copy>تعذر تحميل صورة المنشور.</Copy>
           <Action
             secondary
-            disabled={busy}
-            label={post.attachment_kind === 'video' ? 'تشغيل الفيديو' : 'عرض الصورة'}
-            onPress={() =>
-              void run(async () => {
-                const { data, error } = await bilt.storage
-                  .from('feed-attachments')
-                  .createSignedUrl(post.attachment_path ?? '', 60);
-                if (error) throw new Error(error.message);
-                if (post.attachment_kind === 'video') await Linking.openURL(data.signedUrl);
-                else setUrl(data.signedUrl);
-              })
-            }
+            label="إعادة المحاولة"
+            onPress={() => {
+              setUrl('');
+              setPhotoError(false);
+              setPhotoAttempt((attempt) => attempt + 1);
+            }}
           />
-        ))}
+        </>
+      )}
+      {photoPath && url && !photoError && (
+        <Image
+          source={{ uri: url }}
+          accessibilityLabel="صورة المنشور"
+          style={{ width: '100%', height: 240 }}
+          resizeMode="contain"
+          onError={() => setPhotoError(true)}
+        />
+      )}
+      {post.attachment_path && post.attachment_kind === 'video' && (
+        <Action
+          secondary
+          disabled={busy}
+          label="تشغيل الفيديو"
+          onPress={() =>
+            void run(async () => {
+              const { data, error } = await bilt.storage
+                .from('feed-attachments')
+                .createSignedUrl(post.attachment_path ?? '', 60);
+              if (error) throw new Error(error.message);
+              await Linking.openURL(data.signedUrl);
+            })
+          }
+        />
+      )}
       <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
         <Action
           secondary
