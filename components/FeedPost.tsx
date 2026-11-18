@@ -34,7 +34,10 @@ export function FeedPost({
   const [photoError, setPhotoError] = useState(false);
   const [photoAttempt, setPhotoAttempt] = useState(0);
   const { photoDiagnostic } = useLocalSearchParams<{ photoDiagnostic?: string }>();
-  const diagnostics = photoDiagnostic === '1';
+  const diagnostics =
+    photoDiagnostic === '1' ||
+    (typeof window !== 'undefined' &&
+      new URLSearchParams(window.location?.search ?? '').get('photoDiagnostic') === '1');
   const [photoLog, setPhotoLog] = useState<{ id: number; line: string }[]>([]);
   const nextPhotoLogId = useRef(0);
   const reportPhoto = useCallback(
