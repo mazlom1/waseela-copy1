@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Share, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { createURL } from 'expo-linking';
 import { Input } from 'heroui-native';
 import { Action, Copy, Panel } from '@/components/SocialShell';
@@ -32,6 +33,24 @@ export function FeedPost({
   const [url, setUrl] = useState('');
   const [photoError, setPhotoError] = useState(false);
   const [photoAttempt, setPhotoAttempt] = useState(0);
+  const { photoDiagnostic } = useLocalSearchParams<{ photoDiagnostic?: string }>();
+  const diagnostics = photoDiagnostic === '1';
+  const [photoLog, setPhotoLog] = useState<{ id: number; line: string }[]>([]);
+  const nextPhotoLogId = useRef(0);
+  const reportPhoto = useCallback(
+    (
+      stage: string,
+      details?: { status?: number | null; contentType?: string | null; reason?: string },
+    ) => {
+      console.info(`[feed-photo] ${stage}`, ...(details ? [details] : []));
+      if (diagnostics) {
+        const line = `[feed-photo] ${stage}${details ? ` ${JSON.stringify(details)}` : ''}`;
+        const id = nextPhotoLogId.current++;
+        setPhotoLog((previous) => [...previous.slice(-7), { id, line }]);
+      }
+    },
+    [diagnostics],
+  );
   const photoPath = post.attachment_kind === 'photo' ? post.attachment_path : null;
   useEffect(() => {
     if (!photoPath) return undefined;
@@ -42,7 +61,7 @@ export function FeedPost({
           .from('feed-attachments')
           .createSignedUrl(path, 300);
         if (signingError) {
-          console.info('[feed-photo] signing failed', {
+          reportPhoto('signing failed', {
             status: 'status' in signingError ? Number(signingError.status) || null : null,
             reason:
               signingError.name === 'StorageApiError'
@@ -53,14 +72,14 @@ export function FeedPost({
           return;
         }
         if (!data.signedUrl) {
-          console.info('[feed-photo] signing failed', { reason: 'missing-signed-url' });
+          reportPhoto('signing failed', { reason: 'missing-signed-url' });
           if (active) setPhotoError(true);
           return;
         }
-        console.info('[feed-photo] signing succeeded');
+        reportPhoto('signing succeeded');
         if (active) setUrl(data.signedUrl);
       } catch {
-        console.info('[feed-photo] signing failed', { reason: 'unexpected-exception' });
+        reportPhoto('signing failed', { reason: 'unexpected-exception' });
         if (active) setPhotoError(true);
       }
     }
@@ -69,7 +88,7 @@ export function FeedPost({
       active = false;
     };
     // eslint-disable-next-line react/exhaustive-effect-dependencies -- Retrying must re-sign the same path.
-  }, [photoPath, photoAttempt]);
+  }, [photoPath, photoAttempt, reportPhoto]);
   const liked = post.likes.some((like) => like.owner_id === userId);
   async function run(work: () => Promise<void>) {
     if (busy) return;
@@ -118,6 +137,13 @@ export function FeedPost({
       ) : (
         <Copy>{post.body}</Copy>
       )}
+      {diagnostics &&
+        photoPath &&
+        (photoLog.length ? (
+          photoLog.map(({ id, line }) => <Copy key={id}>{line}</Copy>)
+        ) : (
+          <Copy>[feed-photo] waiting for image</Copy>
+        ))}
       {photoPath && photoError && (
         <>
           <Copy>تعذر تحميل صورة المنشور.</Copy>
@@ -138,16 +164,16 @@ export function FeedPost({
           accessibilityLabel="صورة المنشور"
           style={{ width: '100%', height: 240 }}
           resizeMode="contain"
-          onLoad={() => console.info('[feed-photo] image rendered')}
+          onLoad={() => reportPhoto('image rendered')}
           onError={() => {
             setPhotoError(true);
-            console.info('[feed-photo] image render failed');
+            reportPhoto('image render failed');
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 10000);
             void fetch(url, { signal: controller.signal, credentials: 'omit' })
               .then((response) => {
                 const mime = response.headers.get('content-type')?.split(';')[0]?.trim();
-                console.info('[feed-photo] diagnostic GET', {
+                reportPhoto('diagnostic GET', {
                   status: response.status,
                   contentType: mime && /^[\w.+-]+\/[\w.+-]+$/.test(mime) ? mime : null,
                   reason: response.ok ? 'http-ok-image-render-failed' : 'http-error',
@@ -155,7 +181,7 @@ export function FeedPost({
                 controller.abort();
               })
               .catch(() => {
-                console.info('[feed-photo] diagnostic GET failed', {
+                reportPhoto('diagnostic GET failed', {
                   reason: controller.signal.aborted ? 'timeout' : 'network-or-browser-block',
                 });
               })
