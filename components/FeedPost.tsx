@@ -20,7 +20,7 @@ export function FeedPost({
   userId: string;
   changed: () => Promise<void>;
 }) {
-  const [error, setError] = useState('');
+  const [actionError, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -41,9 +41,26 @@ export function FeedPost({
         const { data, error: signingError } = await bilt.storage
           .from('feed-attachments')
           .createSignedUrl(path, 300);
-        if (signingError) throw signingError;
+        if (signingError) {
+          console.info('[feed-photo] signing failed', {
+            status: 'status' in signingError ? Number(signingError.status) || null : null,
+            reason:
+              signingError.name === 'StorageApiError'
+                ? 'storage-api-error'
+                : 'storage-request-failed',
+          });
+          if (active) setPhotoError(true);
+          return;
+        }
+        if (!data.signedUrl) {
+          console.info('[feed-photo] signing failed', { reason: 'missing-signed-url' });
+          if (active) setPhotoError(true);
+          return;
+        }
+        console.info('[feed-photo] signing succeeded');
         if (active) setUrl(data.signedUrl);
       } catch {
+        console.info('[feed-photo] signing failed', { reason: 'unexpected-exception' });
         if (active) setPhotoError(true);
       }
     }
@@ -121,7 +138,29 @@ export function FeedPost({
           accessibilityLabel="صورة المنشور"
           style={{ width: '100%', height: 240 }}
           resizeMode="contain"
-          onError={() => setPhotoError(true)}
+          onLoad={() => console.info('[feed-photo] image rendered')}
+          onError={() => {
+            setPhotoError(true);
+            console.info('[feed-photo] image render failed');
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 10000);
+            void fetch(url, { signal: controller.signal, credentials: 'omit' })
+              .then((response) => {
+                const mime = response.headers.get('content-type')?.split(';')[0]?.trim();
+                console.info('[feed-photo] diagnostic GET', {
+                  status: response.status,
+                  contentType: mime && /^[\w.+-]+\/[\w.+-]+$/.test(mime) ? mime : null,
+                  reason: response.ok ? 'http-ok-image-render-failed' : 'http-error',
+                });
+                controller.abort();
+              })
+              .catch(() => {
+                console.info('[feed-photo] diagnostic GET failed', {
+                  reason: controller.signal.aborted ? 'timeout' : 'network-or-browser-block',
+                });
+              })
+              .finally(() => clearTimeout(timeout));
+          }}
         />
       )}
       {post.attachment_path && post.attachment_kind === 'video' && (
@@ -283,7 +322,7 @@ export function FeedPost({
           />
         </>
       )}
-      {error && <Copy>{error}</Copy>}
+      {actionError && <Copy>{actionError}</Copy>}
     </Panel>
   );
 }
