@@ -174,13 +174,13 @@ export function FeedPost({
         <Copy>{post.body}</Copy>
       )}
       {diagnostics &&
-        photoPath &&
+        Boolean(photoPath) &&
         (photoLog.length ? (
           photoLog.map(({ id, line }) => <Copy key={id}>{line}</Copy>)
         ) : (
           <Copy>[feed-photo] waiting for image</Copy>
         ))}
-      {photoPath && photoError && (
+      {Boolean(photoPath) && photoError && (
         <>
           <Copy>تعذر تحميل صورة المنشور.</Copy>
           <Action
@@ -194,7 +194,7 @@ export function FeedPost({
           />
         </>
       )}
-      {photoPath && url && !photoError && (
+      {Boolean(photoPath) && Boolean(url) && !photoError && (
         <Image
           source={{ uri: url }}
           accessibilityLabel="صورة المنشور"
@@ -231,7 +231,7 @@ export function FeedPost({
           }}
         />
       )}
-      {post.attachment_path && post.attachment_kind === 'video' && (
+      {Boolean(post.attachment_path) && post.attachment_kind === 'video' && (
         <Action
           secondary
           disabled={busy}
@@ -390,7 +390,7 @@ export function FeedPost({
           />
         </>
       )}
-      {actionError && <Copy>{actionError}</Copy>}
+      {Boolean(actionError) && <Copy>{actionError}</Copy>}
     </Panel>
   );
 }
