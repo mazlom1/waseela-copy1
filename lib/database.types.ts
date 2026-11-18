@@ -293,6 +293,8 @@ declare module '@biltme/backend' {
             recipient_id: string
             body: string
             created_at: string
+            image_path: string | null
+            read_at: string | null
           }
           Insert: {
             id?: string
@@ -300,6 +302,8 @@ declare module '@biltme/backend' {
             recipient_id: string
             body: string
             created_at?: string
+            image_path?: string | null
+            read_at?: string | null
           }
           Update: {
             id?: string
@@ -307,6 +311,8 @@ declare module '@biltme/backend' {
             recipient_id?: string
             body?: string
             created_at?: string
+            image_path?: string | null
+            read_at?: string | null
           }
           Relationships: [
             {
@@ -398,6 +404,7 @@ declare module '@biltme/backend' {
             city: string
             avatar_path: string | null
             cover_path: string | null
+            message_alerts: boolean
           }
           Insert: {
             id: string
@@ -407,6 +414,7 @@ declare module '@biltme/backend' {
             city?: string
             avatar_path?: string | null
             cover_path?: string | null
+            message_alerts?: boolean
           }
           Update: {
             id?: string
@@ -416,6 +424,7 @@ declare module '@biltme/backend' {
             city?: string
             avatar_path?: string | null
             cover_path?: string | null
+            message_alerts?: boolean
           }
           Relationships: []
         }
@@ -463,6 +472,12 @@ declare module '@biltme/backend' {
             person: string
           }
           Returns: undefined
+        }
+        chat_image_visible: {
+          Args: {
+            path: string
+          }
+          Returns: boolean
         }
         feed_attachment_visible: {
           Args: {
@@ -523,6 +538,13 @@ declare module '@biltme/backend' {
             target: string
           }
           Returns: boolean
+        }
+        read_chat: {
+          Args: {
+            peer: string
+            ids: string[]
+          }
+          Returns: undefined
         }
         unblocked: {
           Args: {
