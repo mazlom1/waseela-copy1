@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
+import { decode } from 'base64-arraybuffer';
 import { FeedPost, type FeedRow } from '@/components/FeedPost';
 import { Input } from 'heroui-native';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import {
   Action,
   Brand,
@@ -75,6 +76,7 @@ export default function Home() {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images', 'videos'],
+        base64: Platform.OS !== 'web',
       });
       if (!result.canceled) {
         setAsset(result.assets[0]);
@@ -94,12 +96,32 @@ export default function Home() {
       const profile = await bilt.from('profiles').upsert({ id, name }, { ignoreDuplicates: true });
       if (profile.error) throw new Error(profile.error.message);
       if (asset) {
-        const mime = asset.mimeType ?? (asset.type === 'video' ? 'video/mp4' : 'image/jpeg');
+        const nativePhoto = Platform.OS !== 'web' && asset.type !== 'video';
+        const encoded = nativePhoto ? asset.base64 : null;
+        if (nativePhoto && !encoded) throw new Error('تعذرت قراءة الصورة. اخترها مرة أخرى.');
+        const mime = encoded
+          ? encoded.startsWith('iVBORw0KGgo')
+            ? 'image/png'
+            : encoded.startsWith('/9j/')
+              ? 'image/jpeg'
+              : /^UklGR.{6}XRUJQ/.test(encoded)
+                ? 'image/webp'
+                : 'application/octet-stream'
+          : (asset.mimeType ?? (asset.type === 'video' ? 'video/mp4' : 'image/jpeg'));
         if (
           !['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/quicktime'].includes(mime)
         )
           throw new Error('اختر صورة JPEG أو PNG أو WebP، أو فيديو MP4 أو MOV.');
-        const file = asset.file ?? (await (await fetch(asset.uri)).arrayBuffer());
+        if (
+          encoded &&
+          Math.floor((encoded.length * 3) / 4) -
+            (encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0) >
+            26214400
+        )
+          throw new Error('الحد الأقصى للمرفق 25 ميغابايت.');
+        const file = encoded
+          ? decode(encoded)
+          : (asset.file ?? (await (await fetch(asset.uri)).arrayBuffer()));
         if ((file instanceof ArrayBuffer ? file.byteLength : file.size) > 26214400)
           throw new Error('الحد الأقصى للمرفق 25 ميغابايت.');
         const key = `${id}/${Date.now()}-${Math.random().toString(36).slice(2)}.${mime.split('/')[1]}`;
