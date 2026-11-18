@@ -10,7 +10,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
 
   return {
     ...config,
-    name: 'Waseela',
+    name: 'واصله',
+    icon: './assets/waseela-icon.jpg',
     slug: 'waseela',
     version: process.env.BILT_APP_VERSION ?? '1.0.0',
     orientation: 'portrait',
@@ -41,7 +42,15 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     extra: {
       appStoreAppId: process.env.BILT_APP_STORE_APP_ID,
     },
-    plugins: ['expo-router', 'expo-font', ...nativePlugins],
+    plugins: [
+      'expo-router',
+      'expo-font',
+      [
+        'expo-splash-screen',
+        { image: './assets/waseela-icon.jpg', resizeMode: 'contain', backgroundColor: '#0645b5' },
+      ],
+      ...nativePlugins,
+    ],
     experiments: {
       typedRoutes: true,
       reactCompiler: true,

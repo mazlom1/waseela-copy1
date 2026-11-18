@@ -1,45 +1,40 @@
-import { Home } from 'lucide-react-native';
 import { Tabs } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { useThemeColor } from 'heroui-native';
-import { useUniwind } from 'uniwind';
+import { Bell, CircleUserRound, House, Users, UsersRound, Video } from 'lucide-react-native';
+import { blue } from '@/components/SocialShell';
+const tabs = [
+  ['profile', 'حسابي', CircleUserRound],
+  ['notifications', 'الإشعارات', Bell],
+  ['videos', 'فيديو', Video],
+  ['groups', 'المجموعات', UsersRound],
+  ['friends', 'الأصدقاء', Users],
+  ['index', 'الرئيسية', House],
+] as const;
+
+export const unstable_settings = { initialRouteName: 'index' };
 
 export default function TabLayout() {
-  const { theme } = useUniwind();
-  const [background, foreground, border, accent, muted] = useThemeColor([
-    'background',
-    'foreground',
-    'border',
-    'accent',
-    'muted',
-  ]);
-
   return (
-    <>
-      <StatusBar style={theme === 'dark' ? 'light' : 'dark'} />
-      <Tabs
-        screenOptions={{
-          headerStyle: { backgroundColor: background },
-          headerTintColor: foreground,
-          headerTitleStyle: { color: foreground },
-          headerShadowVisible: false,
-          sceneStyle: { backgroundColor: background },
-          tabBarStyle: {
-            backgroundColor: background,
-            borderTopColor: border,
-          },
-          tabBarActiveTintColor: accent,
-          tabBarInactiveTintColor: muted,
-        }}
-      >
+    <Tabs
+      screenOptions={{
+        headerStyle: { backgroundColor: blue },
+        headerTintColor: '#fff',
+        headerShadowVisible: false,
+        tabBarActiveTintColor: blue,
+        tabBarInactiveTintColor: '#526587',
+        tabBarLabelStyle: { fontSize: 11 },
+      }}
+    >
+      {tabs.map(([name, title, Icon]) => (
         <Tabs.Screen
-          name="index"
+          key={name}
+          name={name}
           options={{
-            title: 'Home',
-            tabBarIcon: ({ color, size }) => <Home color={color} size={size ?? 24} />,
+            title,
+            headerTitle: name === 'index' ? 'واصله' : title,
+            tabBarIcon: ({ color }) => <Icon size={21} color={color} />,
           }}
         />
-      </Tabs>
-    </>
+      ))}
+    </Tabs>
   );
 }

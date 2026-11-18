@@ -6,9 +6,379 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 declare module '@biltme/backend' {
   interface Database {
     public: {
-      Tables: { [_ in never]: never }
+      Tables: {
+        blocks: {
+          Row: {
+            owner_id: string
+            target_id: string
+          }
+          Insert: {
+            owner_id: string
+            target_id: string
+          }
+          Update: {
+            owner_id?: string
+            target_id?: string
+          }
+          Relationships: []
+        }
+        comments: {
+          Row: {
+            id: string
+            post_id: string
+            owner_id: string
+            body: string
+          }
+          Insert: {
+            id?: string
+            post_id: string
+            owner_id: string
+            body: string
+          }
+          Update: {
+            id?: string
+            post_id?: string
+            owner_id?: string
+            body?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'comments_owner_id_fkey'
+              columns: ['owner_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+            {
+              foreignKeyName: 'comments_post_id_fkey'
+              columns: ['post_id']
+              isOneToOne: false
+              referencedRelation: 'posts'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+        friendships: {
+          Row: {
+            owner_id: string
+            target_id: string
+            accepted: boolean
+          }
+          Insert: {
+            owner_id: string
+            target_id: string
+            accepted?: boolean
+          }
+          Update: {
+            owner_id?: string
+            target_id?: string
+            accepted?: boolean
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'friendships_owner_id_fkey'
+              columns: ['owner_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+            {
+              foreignKeyName: 'friendships_target_id_fkey'
+              columns: ['target_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+        group_members: {
+          Row: {
+            group_id: string
+            owner_id: string
+          }
+          Insert: {
+            group_id: string
+            owner_id: string
+          }
+          Update: {
+            group_id?: string
+            owner_id?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'group_members_group_id_fkey'
+              columns: ['group_id']
+              isOneToOne: false
+              referencedRelation: 'groups'
+              referencedColumns: ['id']
+            },
+            {
+              foreignKeyName: 'group_members_owner_id_fkey'
+              columns: ['owner_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+        groups: {
+          Row: {
+            id: string
+            owner_id: string
+            name: string
+          }
+          Insert: {
+            id?: string
+            owner_id: string
+            name: string
+          }
+          Update: {
+            id?: string
+            owner_id?: string
+            name?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'groups_owner_id_fkey'
+              columns: ['owner_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+        likes: {
+          Row: {
+            post_id: string
+            owner_id: string
+          }
+          Insert: {
+            post_id: string
+            owner_id: string
+          }
+          Update: {
+            post_id?: string
+            owner_id?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'likes_owner_id_fkey'
+              columns: ['owner_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+            {
+              foreignKeyName: 'likes_post_id_fkey'
+              columns: ['post_id']
+              isOneToOne: false
+              referencedRelation: 'posts'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+        media: {
+          Row: {
+            id: string
+            owner_id: string
+            path: string
+            kind: 'photo' | 'video'
+          }
+          Insert: {
+            id?: string
+            owner_id: string
+            path: string
+            kind: 'photo' | 'video'
+          }
+          Update: {
+            id?: string
+            owner_id?: string
+            path?: string
+            kind?: 'photo' | 'video'
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'media_owner_id_fkey'
+              columns: ['owner_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+        messages: {
+          Row: {
+            id: string
+            owner_id: string
+            recipient_id: string
+            body: string
+            created_at: string
+          }
+          Insert: {
+            id?: string
+            owner_id: string
+            recipient_id: string
+            body: string
+            created_at?: string
+          }
+          Update: {
+            id?: string
+            owner_id?: string
+            recipient_id?: string
+            body?: string
+            created_at?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'messages_owner_id_fkey'
+              columns: ['owner_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+            {
+              foreignKeyName: 'messages_recipient_id_fkey'
+              columns: ['recipient_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+        notifications: {
+          Row: {
+            id: string
+            owner_id: string
+            body: string
+            created_at: string
+          }
+          Insert: {
+            id?: string
+            owner_id: string
+            body: string
+            created_at?: string
+          }
+          Update: {
+            id?: string
+            owner_id?: string
+            body?: string
+            created_at?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'notifications_owner_id_fkey'
+              columns: ['owner_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+        posts: {
+          Row: {
+            id: string
+            owner_id: string
+            body: string
+            created_at: string
+          }
+          Insert: {
+            id?: string
+            owner_id: string
+            body: string
+            created_at?: string
+          }
+          Update: {
+            id?: string
+            owner_id?: string
+            body?: string
+            created_at?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'posts_owner_id_fkey'
+              columns: ['owner_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+        profiles: {
+          Row: {
+            id: string
+            name: string
+            private: boolean
+          }
+          Insert: {
+            id: string
+            name: string
+            private?: boolean
+          }
+          Update: {
+            id?: string
+            name?: string
+            private?: boolean
+          }
+          Relationships: []
+        }
+        reports: {
+          Row: {
+            id: string
+            owner_id: string
+            post_id: string | null
+            reason: string
+          }
+          Insert: {
+            id?: string
+            owner_id: string
+            post_id?: string | null
+            reason: string
+          }
+          Update: {
+            id?: string
+            owner_id?: string
+            post_id?: string | null
+            reason?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'reports_owner_id_fkey'
+              columns: ['owner_id']
+              isOneToOne: false
+              referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+            {
+              foreignKeyName: 'reports_post_id_fkey'
+              columns: ['post_id']
+              isOneToOne: false
+              referencedRelation: 'posts'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+      }
       Views: { [_ in never]: never }
-      Functions: { [_ in never]: never }
+      Functions: {
+        post_visible: {
+          Args: {
+            pid: string
+          }
+          Returns: boolean
+        }
+        profile_visible: {
+          Args: {
+            target: string
+          }
+          Returns: boolean
+        }
+        unblocked: {
+          Args: {
+            target: string
+          }
+          Returns: boolean
+        }
+      }
       Enums: { [_ in never]: never }
       CompositeTypes: { [_ in never]: never }
     }

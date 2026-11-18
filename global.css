@@ -1,9 +1,20 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;600;700&display=swap');
+
 @import 'tailwindcss';
 @import 'uniwind';
 
 @import 'heroui-native/styles';
+
+body,
+body div,
+body span,
+body input,
+body textarea,
+body button {
+  font-family: 'NotoSansArabic_400Regular', 'Noto Sans Arabic', Arial, sans-serif !important;
+}
 
 /*
  * HeroUI Native + Uniwind tokens
