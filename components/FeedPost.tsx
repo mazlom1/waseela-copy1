@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Share, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { createURL } from 'expo-linking';
+
 import { Input } from 'heroui-native';
 import { Action, Copy, Panel } from '@/components/SocialShell';
 import { bilt } from '@/lib/bilt';
@@ -277,7 +277,7 @@ export function FeedPost({
           label="مشاركة"
           onPress={() =>
             void run(async () => {
-              const postLink = createURL('/', { queryParams: { post: post.id } });
+              const postLink = `https://9eb7fefd-14de-4c48-a02f-d697207a9102.web.bilt.me/?post=${encodeURIComponent(post.id)}`;
               const shareText = 'شاهد هذا المنشور على واصله';
               const message = `${shareText}\n${postLink}`;
               if (Platform.OS !== 'web') {

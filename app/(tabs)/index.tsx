@@ -238,12 +238,12 @@ export default function Home() {
           <Copy large>أهلاً بك في واصله</Copy>
           <Action
             label="تسجيل الدخول"
-            onPress={() => router.push({ pathname: '/auth', params: { mode: 'login' } })}
+            onPress={() => router.push({ pathname: '/auth', params: { mode: 'login', ...(post ? { post } : {}) } })}
           />
           <Action
             secondary
             label="إنشاء حساب"
-            onPress={() => router.push({ pathname: '/auth', params: { mode: 'register' } })}
+            onPress={() => router.push({ pathname: '/auth', params: { mode: 'register', ...(post ? { post } : {}) } })}
           />
         </Panel>
       )}

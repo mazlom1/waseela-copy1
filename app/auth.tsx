@@ -4,7 +4,7 @@ import { Input } from 'heroui-native';
 import { Action, Brand, Copy, Panel, Shell } from '@/components/SocialShell';
 import { bilt } from '@/lib/bilt';
 export default function Auth() {
-  const { mode } = useLocalSearchParams<{ mode: string }>();
+  const { mode, post } = useLocalSearchParams<{ mode: string; post?: string }>();
   const signup = mode === 'register';
   const [recovery, setRecovery] = useState(false);
   const [verified, setVerified] = useState(false);
@@ -66,7 +66,7 @@ export default function Auth() {
             { ignoreDuplicates: true },
           );
         if (profile.error) throw new Error(profile.error.message);
-        router.replace('/');
+        router.replace(post ? { pathname: '/', params: { post } } : '/');
       } else if (signup) V(true);
     } catch (e) {
       F(e instanceof Error ? e.message : 'تعذّر إكمال الطلب.');
