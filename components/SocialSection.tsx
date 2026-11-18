@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { Input } from 'heroui-native';
 import { Action, Copy, Empty, Loading, Panel, Shell, useSession } from './SocialShell';
+import { People } from './People';
+import { GroupSpace } from './GroupSpace';
 import { ProfileDetails, loadProfile } from './ProfileDetails';
 import { bilt } from '@/lib/bilt';
 import { loadSection, sections, type Section } from '@/lib/social';
@@ -19,7 +20,6 @@ export function SocialSection({ section }: { section: Section }) {
   const id = session?.user.id;
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof loadProfile>>>();
   const [rows, R] = useState<{ label: string }[]>([]),
-    [term, T] = useState(''),
     [error, E] = useState(''),
     [loading, L] = useState(true),
     [busy, B] = useState(false),
@@ -52,13 +52,13 @@ export function SocialSection({ section }: { section: Section }) {
   async function toggle() {
     if (!id) return;
     B(true);
-    const { error } = await bilt
+    const { error: updateError } = await bilt
       .from('profiles')
       .update({ private: !privacy })
       .eq('id', id)
       .select('id')
       .single();
-    if (error) E(error.message);
+    if (updateError) E(updateError.message);
     else P(!privacy);
     B(false);
   }
@@ -78,28 +78,16 @@ export function SocialSection({ section }: { section: Section }) {
             <Empty text="سجّل الدخول للوصول إلى هذه الصفحة." />
             <Action label="تسجيل الدخول" onPress={() => router.push('/auth')} />
           </>
+        ) : section === 'friends' || section === 'search' ? (
+          <People key={`${id}:${section}`} id={session.user.id} search={section === 'search'} />
+        ) : section === 'groups' ? (
+          <GroupSpace key={id} id={session.user.id} />
         ) : (
           <>
-            {section === 'search' && (
-              <>
-                <Input
-                  value={term}
-                  onChangeText={T}
-                  placeholder="اسم العضو"
-                  accessibilityLabel="اسم العضو"
-                  style={{ textAlign: 'right' }}
-                />
-                <Action
-                  label="بحث"
-                  disabled={!term.trim() || loading}
-                  onPress={() => void refresh(term.trim())}
-                />
-              </>
-            )}
             {error ? (
               <>
                 <Copy>{error}</Copy>
-                <Action label="إعادة المحاولة" onPress={() => void refresh(term.trim())} />
+                <Action label="إعادة المحاولة" onPress={() => void refresh()} />
               </>
             ) : loading ? (
               <Loading />
@@ -141,12 +129,7 @@ export function SocialSection({ section }: { section: Section }) {
             ) : rows.length ? (
               rows.map((row, index) => <Copy key={`${index}:${row.label}`}>{row.label}</Copy>)
             ) : (
-              <Empty
-                text={
-                  empty[section] ??
-                  (section === 'search' ? 'لا توجد نتائج لعرضها.' : 'هذا القسم غير متاح بعد.')
-                }
-              />
+              <Empty text={empty[section] ?? 'هذا القسم غير متاح بعد.'} />
             )}
           </>
         )}

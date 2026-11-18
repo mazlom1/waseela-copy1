@@ -104,6 +104,38 @@ declare module '@biltme/backend' {
             },
           ]
         }
+        group_comments: {
+          Row: {
+            id: string
+            post_id: string
+            owner_id: string
+            body: string
+            created_at: string
+          }
+          Insert: {
+            id?: string
+            post_id: string
+            owner_id: string
+            body: string
+            created_at?: string
+          }
+          Update: {
+            id?: string
+            post_id?: string
+            owner_id?: string
+            body?: string
+            created_at?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'group_comments_post_id_fkey'
+              columns: ['post_id']
+              isOneToOne: false
+              referencedRelation: 'group_posts'
+              referencedColumns: ['id']
+            },
+          ]
+        }
         group_members: {
           Row: {
             group_id: string
@@ -134,21 +166,56 @@ declare module '@biltme/backend' {
             },
           ]
         }
+        group_posts: {
+          Row: {
+            id: string
+            group_id: string
+            owner_id: string
+            body: string
+            created_at: string
+          }
+          Insert: {
+            id?: string
+            group_id: string
+            owner_id: string
+            body: string
+            created_at?: string
+          }
+          Update: {
+            id?: string
+            group_id?: string
+            owner_id?: string
+            body?: string
+            created_at?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'group_posts_group_id_fkey'
+              columns: ['group_id']
+              isOneToOne: false
+              referencedRelation: 'groups'
+              referencedColumns: ['id']
+            },
+          ]
+        }
         groups: {
           Row: {
             id: string
             owner_id: string
             name: string
+            private: boolean
           }
           Insert: {
             id?: string
             owner_id: string
             name: string
+            private?: boolean
           }
           Update: {
             id?: string
             owner_id?: string
             name?: string
+            private?: boolean
           }
           Relationships: [
             {
@@ -391,9 +458,57 @@ declare module '@biltme/backend' {
       }
       Views: { [_ in never]: never }
       Functions: {
+        accept_friend: {
+          Args: {
+            person: string
+          }
+          Returns: undefined
+        }
         feed_attachment_visible: {
           Args: {
             object_path: string
+          }
+          Returns: boolean
+        }
+        find_people: {
+          Args: {
+            q: string
+          }
+          Returns: {
+            id: string | null
+            name: string | null
+          }[]
+        }
+        group_admin: {
+          Args: {
+            gid: string
+          }
+          Returns: boolean
+        }
+        group_member: {
+          Args: {
+            gid: string
+          }
+          Returns: boolean
+        }
+        group_names: {
+          Args: {
+            gid: string
+          }
+          Returns: {
+            id: string | null
+            name: string | null
+          }[]
+        }
+        group_open: {
+          Args: {
+            gid: string
+          }
+          Returns: boolean
+        }
+        group_post_member: {
+          Args: {
+            pid: string
           }
           Returns: boolean
         }
