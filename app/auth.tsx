@@ -15,18 +15,21 @@ export default function Auth() {
     [verify, V] = useState(false),
     [pending, B] = useState(false),
     [error, F] = useState('');
+  const [notice, setNotice] = useState('');
   const title = signup ? 'إنشاء حساب' : 'تسجيل الدخول';
   async function submit() {
     B(true);
     F('');
+    setNotice('');
     try {
       const address = email.trim();
       if (recovery) {
         if (verified) {
           const changed = await bilt.auth.updateUser({ password });
           if (changed.error) throw changed.error;
+          setNotice('تم تغيير كلمة المرور.');
           const logout = await bilt.auth.signOut();
-          if (logout.error) throw logout.error;
+          if (logout.error) F(`تعذّر تسجيل الخروج: ${logout.error.message}`);
           setRecovery(false);
           setVerified(false);
           V(false);
@@ -134,6 +137,7 @@ export default function Auth() {
             )}
           </>
         )}
+        {!!notice && <Copy>{notice}</Copy>}
         {!!error && <Copy>{error}</Copy>}
         <Action
           label={
