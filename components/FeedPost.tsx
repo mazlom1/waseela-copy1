@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Share, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
-import { Input } from 'heroui-native';
+import { Input, PressableFeedback } from 'heroui-native';
 import { Action, Copy, Panel } from '@/components/SocialShell';
 import { bilt } from '@/lib/bilt';
 import type { Tables } from '@biltme/backend';
 
 export type FeedRow = Tables<'posts'> & {
-  profiles: { name: string; bio: string; city: string } | null;
+  profiles: { name: string; avatar_path: string | null } | null;
   likes: { owner_id: string }[];
 };
 type Comment = Tables<'comments'> & { profiles: { name: string } | null };
@@ -25,7 +25,22 @@ export function FeedPost({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [profile, setProfile] = useState(false);
+  const [avatar, setAvatar] = useState<string>();
+  const avatarPath = post.profiles?.avatar_path;
+  useEffect(() => {
+    let active = true;
+    if (avatarPath)
+      void bilt.storage
+        .from('profile-images')
+        .createSignedUrl(avatarPath, 300)
+        .then(({ data }) => {
+          if (active) setAvatar(data?.signedUrl);
+        });
+    return () => {
+      active = false;
+    };
+  }, [avatarPath]);
+  const openProfile = () => router.push({ pathname: '/member', params: { id: post.owner_id } });
   const [draft, setDraft] = useState(post.body);
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [reply, setReply] = useState<Comment | null>(null);
@@ -150,17 +165,22 @@ export function FeedPost({
   }
   return (
     <Panel>
-      <Action
-        secondary
-        label={post.profiles?.name ?? 'عضو واصله'}
-        onPress={() => setProfile(!profile)}
-      />
-      {profile && post.profiles && (
-        <>
-          <Copy>{post.profiles.bio}</Copy>
-          <Copy>{post.profiles.city}</Copy>
-        </>
-      )}
+      <View className="flex-row items-center gap-2">
+        {avatarPath && avatar && (
+          <PressableFeedback
+            accessibilityRole="link"
+            accessibilityLabel="فتح الملف الشخصي"
+            onPress={openProfile}
+          >
+            <Image
+              source={{ uri: avatar }}
+              resizeMode="cover"
+              style={{ width: 44, height: 44, borderRadius: 22 }}
+            />
+          </PressableFeedback>
+        )}
+        <Action secondary label={post.profiles?.name ?? 'عضو واصله'} onPress={openProfile} />
+      </View>
       <Copy>{new Date(post.created_at).toLocaleString('ar')}</Copy>
       {editing ? (
         <Input

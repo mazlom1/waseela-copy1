@@ -39,7 +39,7 @@ export default function Home() {
       else L(true);
       let query = bilt
         .from('posts')
-        .select('*,profiles:profiles!posts_owner_id_fkey(name,bio,city),likes(owner_id)')
+        .select('*,profiles:profiles!posts_owner_id_fkey(name,avatar_path),likes(owner_id)')
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .limit(pageSize + 1);
@@ -208,7 +208,7 @@ export default function Home() {
                   const { data, error } = await bilt
                     .from('posts')
                     .select(
-                      '*,profiles:profiles!posts_owner_id_fkey(name,bio,city),likes(owner_id)',
+                      '*,profiles:profiles!posts_owner_id_fkey(name,avatar_path),likes(owner_id)',
                     )
                     .eq('id', row.id)
                     .maybeSingle();
@@ -238,12 +238,22 @@ export default function Home() {
           <Copy large>أهلاً بك في واصله</Copy>
           <Action
             label="تسجيل الدخول"
-            onPress={() => router.push({ pathname: '/auth', params: { mode: 'login', ...(post ? { post } : {}) } })}
+            onPress={() =>
+              router.push({
+                pathname: '/auth',
+                params: { mode: 'login', ...(post ? { post } : {}) },
+              })
+            }
           />
           <Action
             secondary
             label="إنشاء حساب"
-            onPress={() => router.push({ pathname: '/auth', params: { mode: 'register', ...(post ? { post } : {}) } })}
+            onPress={() =>
+              router.push({
+                pathname: '/auth',
+                params: { mode: 'register', ...(post ? { post } : {}) },
+              })
+            }
           />
         </Panel>
       )}
