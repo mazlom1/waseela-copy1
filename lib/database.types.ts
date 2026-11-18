@@ -28,18 +28,24 @@ declare module '@biltme/backend' {
             post_id: string
             owner_id: string
             body: string
+            created_at: string
+            parent_id: string | null
           }
           Insert: {
             id?: string
             post_id: string
             owner_id: string
             body: string
+            created_at?: string
+            parent_id?: string | null
           }
           Update: {
             id?: string
             post_id?: string
             owner_id?: string
             body?: string
+            created_at?: string
+            parent_id?: string | null
           }
           Relationships: [
             {
@@ -55,6 +61,13 @@ declare module '@biltme/backend' {
               isOneToOne: false
               referencedRelation: 'posts'
               referencedColumns: ['id']
+            },
+            {
+              foreignKeyName: 'comments_post_id_parent_id_fkey'
+              columns: ['post_id', 'parent_id']
+              isOneToOne: false
+              referencedRelation: 'comments'
+              referencedColumns: ['post_id', 'id']
             },
           ]
         }
@@ -280,18 +293,24 @@ declare module '@biltme/backend' {
             owner_id: string
             body: string
             created_at: string
+            attachment_path: string | null
+            attachment_kind: string | null
           }
           Insert: {
             id?: string
             owner_id: string
             body: string
             created_at?: string
+            attachment_path?: string | null
+            attachment_kind?: string | null
           }
           Update: {
             id?: string
             owner_id?: string
             body?: string
             created_at?: string
+            attachment_path?: string | null
+            attachment_kind?: string | null
           }
           Relationships: [
             {
@@ -372,6 +391,12 @@ declare module '@biltme/backend' {
       }
       Views: { [_ in never]: never }
       Functions: {
+        feed_attachment_visible: {
+          Args: {
+            object_path: string
+          }
+          Returns: boolean
+        }
         post_visible: {
           Args: {
             pid: string
