@@ -247,8 +247,9 @@ export function FeedPost({
           }
         />
       )}
-      <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
+      <View style={{ flexDirection: 'row-reverse', gap: 4 }}>
         <Action
+          compact
           secondary
           disabled={busy}
           label={`${liked ? 'إلغاء الإعجاب' : 'إعجاب'} (${post.likes.length})`}
@@ -263,12 +264,14 @@ export function FeedPost({
           }
         />
         <Action
+          compact
           secondary
           disabled={busy}
           label={comments ? 'إخفاء التعليقات' : 'التعليقات'}
           onPress={() => (comments ? setComments(null) : void run(loadComments))}
         />
         <Action
+          compact
           secondary
           disabled={busy}
           label="مشاركة"
@@ -280,68 +283,82 @@ export function FeedPost({
             })
           }
         />
-      </View>
-      {post.owner_id === userId && (
-        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
-          <Action
-            secondary
-            disabled={busy || (editing && !draft.trim() && !post.attachment_path)}
-            label={editing ? 'حفظ' : 'تعديل'}
-            onPress={() => {
-              if (!editing) {
-                setDraft(post.body);
-                setEditing(true);
-                return;
-              }
-              void run(async () => {
-                const { error } = await bilt
-                  .from('posts')
-                  .update({ body: draft.trim() })
-                  .eq('id', post.id)
-                  .eq('owner_id', userId);
-                if (error) throw new Error(error.message);
-                setEditing(false);
-                await changed();
-              });
-            }}
-          />
-          {editing && (
-            <Action secondary disabled={busy} label="إلغاء" onPress={() => setEditing(false)} />
-          )}
-          <Action
-            secondary
-            disabled={busy}
-            label={confirm ? 'تأكيد الحذف' : 'حذف'}
-            onPress={() => {
-              if (!confirm) {
-                setConfirm(true);
-                return;
-              }
-              void run(async () => {
-                const { error } = await bilt
-                  .from('posts')
-                  .delete()
-                  .eq('id', post.id)
-                  .eq('owner_id', userId);
-                if (error) throw new Error(error.message);
-                if (post.attachment_path) {
-                  const result = await bilt.storage
-                    .from('feed-attachments')
-                    .remove([post.attachment_path]);
-                  if (result.error) {
-                    await changed();
-                    throw new Error(result.error.message);
-                  }
+        {post.owner_id === userId && (
+          <>
+            <Action
+              compact
+              secondary
+              disabled={busy || (editing && !draft.trim() && !post.attachment_path)}
+              label={editing ? 'حفظ' : 'تعديل'}
+              onPress={() => {
+                if (!editing) {
+                  setDraft(post.body);
+                  setEditing(true);
+                  return;
                 }
-                await changed();
-              });
-            }}
-          />
-          {confirm && (
-            <Action secondary disabled={busy} label="تراجع" onPress={() => setConfirm(false)} />
-          )}
-        </View>
-      )}
+                void run(async () => {
+                  const { error } = await bilt
+                    .from('posts')
+                    .update({ body: draft.trim() })
+                    .eq('id', post.id)
+                    .eq('owner_id', userId);
+                  if (error) throw new Error(error.message);
+                  setEditing(false);
+                  await changed();
+                });
+              }}
+            />
+            {editing && (
+              <Action
+                compact
+                secondary
+                disabled={busy}
+                label="إلغاء"
+                onPress={() => setEditing(false)}
+              />
+            )}
+            <Action
+              compact
+              secondary
+              disabled={busy}
+              label={confirm ? 'تأكيد الحذف' : 'حذف'}
+              onPress={() => {
+                if (!confirm) {
+                  setConfirm(true);
+                  return;
+                }
+                void run(async () => {
+                  const { error } = await bilt
+                    .from('posts')
+                    .delete()
+                    .eq('id', post.id)
+                    .eq('owner_id', userId);
+                  if (error) throw new Error(error.message);
+                  if (post.attachment_path) {
+                    const result = await bilt.storage
+                      .from('feed-attachments')
+                      .remove([post.attachment_path]);
+                    if (result.error) {
+                      await changed();
+                      throw new Error(result.error.message);
+                    }
+                  }
+                  await changed();
+                });
+              }}
+            />
+            {confirm && (
+              <Action
+                compact
+                secondary
+                disabled={busy}
+                label="تراجع"
+                onPress={() => setConfirm(false)}
+              />
+            )}
+          </>
+        )}
+      </View>
       {comments && (
         <>
           {!comments.length && <Copy>اكتب أول تعليق.</Copy>}

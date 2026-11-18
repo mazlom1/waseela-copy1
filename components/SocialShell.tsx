@@ -50,20 +50,36 @@ export function Action({
   onPress,
   disabled = false,
   secondary = false,
+  compact = false,
 }: {
   label: string;
   onPress: () => void;
   disabled?: boolean;
   secondary?: boolean;
+  compact?: boolean;
 }) {
   return (
     <Button
       isDisabled={disabled}
       variant={secondary ? 'secondary' : 'primary'}
-      style={secondary ? undefined : { backgroundColor: blue }}
+      style={[
+        secondary ? undefined : { backgroundColor: blue },
+        compact && {
+          flex: 1,
+          minWidth: 0,
+          minHeight: 48,
+          height: 'auto',
+          paddingHorizontal: 2,
+          paddingVertical: 6,
+        },
+      ]}
       onPress={onPress}
     >
-      <Button.Label>{label}</Button.Label>
+      <Button.Label
+        style={compact ? { fontSize: 12, textAlign: 'center', flexShrink: 1 } : undefined}
+      >
+        {label}
+      </Button.Label>
     </Button>
   );
 }
