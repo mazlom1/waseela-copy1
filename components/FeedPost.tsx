@@ -277,9 +277,27 @@ export function FeedPost({
           label="مشاركة"
           onPress={() =>
             void run(async () => {
-              const message = createURL('/', { queryParams: { post: post.id } });
-              if (Platform.OS === 'web') await navigator.clipboard.writeText(message);
-              else await Share.share({ message });
+              const postLink = createURL('/', { queryParams: { post: post.id } });
+              const shareText = 'شاهد هذا المنشور على واصله';
+              const message = `${shareText}\n${postLink}`;
+              if (Platform.OS !== 'web') {
+                await Share.share({ message });
+                return;
+              }
+              if (typeof navigator.share === 'function') {
+                try {
+                  await navigator.share({ text: shareText, url: postLink });
+                  return;
+                } catch (error) {
+                  if (error instanceof Error && error.name === 'AbortError') return;
+                }
+              }
+              try {
+                await navigator.clipboard.writeText(message);
+                window.alert('تم نسخ نص المشاركة ورابط المنشور.');
+              } catch {
+                window.prompt('انسخ نص المشاركة ورابط المنشور:', message);
+              }
             })
           }
         />
