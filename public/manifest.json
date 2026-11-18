@@ -1,7 +1,6 @@
 {
-  "name": "Your App Name",
-  "short_name": "Your App",
-  "description": "An app built with Bilt",
+  "name": "Waseela",
+  "short_name": "Waseela",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
