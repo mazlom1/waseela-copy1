@@ -3,6 +3,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Input } from 'heroui-native';
 import { Action, Brand, Copy, Panel, Shell } from '@/components/SocialShell';
 import { bilt } from '@/lib/bilt';
+import { chooseProfileImage, saveProfileImage } from '@/lib/profileAvatar';
 export default function Auth() {
   const { mode, post } = useLocalSearchParams<{ mode: string; post?: string }>();
   const signup = mode === 'register';
@@ -16,6 +17,24 @@ export default function Auth() {
     [pending, B] = useState(false),
     [error, F] = useState('');
   const [notice, setNotice] = useState('');
+  const [newUser, setNewUser] = useState<string>();
+  function finish() {
+    router.replace(post ? { pathname: '/', params: { post } } : '/');
+  }
+  async function addAvatar(id: string) {
+    B(true);
+    F('');
+    try {
+      const asset = await chooseProfileImage();
+      if (!asset) return;
+      await saveProfileImage(id, asset);
+      finish();
+    } catch (e) {
+      F(e instanceof Error ? e.message : 'تعذّر حفظ الصورة.');
+    } finally {
+      B(false);
+    }
+  }
   const title = signup ? 'إنشاء حساب' : 'تسجيل الدخول';
   async function submit() {
     B(true);
@@ -66,7 +85,8 @@ export default function Auth() {
             { ignoreDuplicates: true },
           );
         if (profile.error) throw new Error(profile.error.message);
-        router.replace(post ? { pathname: '/', params: { post } } : '/');
+        if (signup) setNewUser(user.id);
+        else finish();
       } else if (signup) V(true);
     } catch (e) {
       F(e instanceof Error ? e.message : 'تعذّر إكمال الطلب.');
@@ -74,6 +94,23 @@ export default function Auth() {
       B(false);
     }
   }
+  if (newUser)
+    return (
+      <Shell>
+        <Stack.Screen options={{ title: 'الصورة الشخصية' }} />
+        <Brand />
+        <Panel>
+          <Copy large>الصورة الشخصية</Copy>
+          {!!error && <Copy>{error}</Copy>}
+          <Action
+            label={pending ? 'جارٍ حفظ الصورة…' : 'اختيار صورة'}
+            disabled={pending}
+            onPress={() => void addAvatar(newUser)}
+          />
+          <Action secondary label="تخطي" disabled={pending} onPress={finish} />
+        </Panel>
+      </Shell>
+    );
   return (
     <Shell>
       <Stack.Screen options={{ title }} />

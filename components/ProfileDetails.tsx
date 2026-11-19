@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Image } from 'react-native';
+import { ProfileAvatar } from './ProfileAvatar';
+import { Image, View } from 'react-native';
 import { Input } from 'heroui-native';
 import * as Picker from 'expo-image-picker';
 import type { Tables } from '@biltme/backend';
@@ -16,8 +17,8 @@ async function sign(path: string | null) {
 export async function loadProfile(id: string) {
   const { data, error } = await bilt.from('profiles').select('*').eq('id', id).single();
   if (error) throw error;
-  const [avatar, cover] = await Promise.all([sign(data.avatar_path), sign(data.cover_path)]);
-  return { data, avatar, cover };
+  const cover = await sign(data.cover_path);
+  return { data, cover };
 }
 
 export function ProfileDetails({
@@ -101,19 +102,9 @@ export function ProfileDetails({
           style={{ width: '100%', height: 140, borderRadius: 12 }}
         />
       )}
-      {profile.avatar && (
-        <Image
-          accessibilityLabel="الصورة الشخصية"
-          source={{ uri: profile.avatar }}
-          resizeMode="cover"
-          style={{
-            width: 80,
-            height: 80,
-            alignSelf: 'flex-end',
-            borderRadius: 40,
-          }}
-        />
-      )}
+      <View className="self-end">
+        <ProfileAvatar path={profile.data.avatar_path} size={80} />
+      </View>
       {editing ? (
         <>
           {fields.map((f) => (

@@ -11,7 +11,8 @@ export type FeedRow = Tables<'posts'> & {
   profiles: { name: string; avatar_path: string | null } | null;
   likes: { owner_id: string }[];
 };
-type Comment = Tables<'comments'> & { profiles: { name: string } | null };
+import { ProfileAvatar } from './ProfileAvatar';
+type Comment = Tables<'comments'> & { profiles: FeedRow['profiles'] };
 export function FeedPost({
   post,
   userId,
@@ -25,21 +26,6 @@ export function FeedPost({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [avatar, setAvatar] = useState<string>();
-  const avatarPath = post.profiles?.avatar_path;
-  useEffect(() => {
-    let active = true;
-    if (avatarPath)
-      void bilt.storage
-        .from('profile-images')
-        .createSignedUrl(avatarPath, 300)
-        .then(({ data }) => {
-          if (active) setAvatar(data?.signedUrl);
-        });
-    return () => {
-      active = false;
-    };
-  }, [avatarPath]);
   const profileHref = { pathname: '/member', params: { id: post.owner_id } } as const;
   const [draft, setDraft] = useState(post.body);
   const [comments, setComments] = useState<Comment[] | null>(null);
@@ -156,7 +142,7 @@ export function FeedPost({
   async function loadComments() {
     const { data, error } = await bilt
       .from('comments')
-      .select('*, profiles(name)')
+      .select('*, profiles(name,avatar_path)')
       .eq('post_id', post.id)
       .order('created_at')
       .order('id');
@@ -166,19 +152,10 @@ export function FeedPost({
   return (
     <Panel>
       <View className="flex-row items-center gap-2">
-        {avatarPath && avatar && (
-          <Link href={profileHref} push accessibilityLabel="فتح الملف الشخصي">
-            <Image
-              source={{ uri: avatar }}
-              resizeMode="cover"
-              style={{ width: 44, height: 44, borderRadius: 22 }}
-            />
-          </Link>
-        )}
-        <Button
-          variant="secondary"
-          onPress={() => router.push(profileHref)}
-        >
+        <Link href={profileHref} push accessibilityLabel="فتح الملف الشخصي">
+          <ProfileAvatar path={post.profiles?.avatar_path} size={44} />
+        </Link>
+        <Button variant="secondary" onPress={() => router.push(profileHref)}>
           <Button.Label>{post.profiles?.name ?? 'عضو واصله'}</Button.Label>
         </Button>
       </View>
@@ -403,10 +380,13 @@ export function FeedPost({
           {!comments.length && <Copy>اكتب أول تعليق.</Copy>}
           {comments.map((comment) => (
             <View key={comment.id} style={{ paddingRight: comment.parent_id ? 16 : 0 }}>
-              <Copy>
-                {comment.profiles?.name ?? 'عضو واصله'} ·{' '}
-                {new Date(comment.created_at).toLocaleString('ar')}
-              </Copy>
+              <View className="flex-row items-center gap-2">
+                <ProfileAvatar path={comment.profiles?.avatar_path} size={28} />
+                <Copy>
+                  {comment.profiles?.name ?? 'عضو واصله'} ·{' '}
+                  {new Date(comment.created_at).toLocaleString('ar')}
+                </Copy>
+              </View>
               {comment.parent_id && (
                 <Copy>
                   رد على{' '}
