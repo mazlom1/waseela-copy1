@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Share, View } from 'react-native';
-import { Link, useLocalSearchParams } from 'expo-router';
+import { Link, router, useLocalSearchParams } from 'expo-router';
 
 import { Input, Button } from 'heroui-native';
 import { Action, Copy, Panel } from '@/components/SocialShell';
@@ -175,11 +175,20 @@ export function FeedPost({
             />
           </Link>
         )}
-        <Link href={profileHref} push asChild>
-          <Button variant="secondary">
-            <Button.Label>{post.profiles?.name ?? 'عضو واصله'}</Button.Label>
-          </Button>
-        </Link>
+        <Button
+          variant="secondary"
+          onPress={() => {
+            const details = {
+              ownerId: post.owner_id,
+              destination: `/member?id=${encodeURIComponent(post.owner_id)}`,
+            };
+            if (Platform.OS === 'web') console.info('[feed-member] before router.push', details);
+            router.push(profileHref);
+            if (Platform.OS === 'web') console.info('[feed-member] after router.push', details);
+          }}
+        >
+          <Button.Label>{post.profiles?.name ?? 'عضو واصله'}</Button.Label>
+        </Button>
       </View>
       <Copy>{new Date(post.created_at).toLocaleString('ar')}</Copy>
       {editing ? (
