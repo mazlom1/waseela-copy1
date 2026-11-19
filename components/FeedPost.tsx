@@ -177,15 +177,7 @@ export function FeedPost({
         )}
         <Button
           variant="secondary"
-          onPress={() => {
-            const details = {
-              ownerId: post.owner_id,
-              destination: `/member?id=${encodeURIComponent(post.owner_id)}`,
-            };
-            if (Platform.OS === 'web') console.info('[feed-member] before router.push', details);
-            router.push(profileHref);
-            if (Platform.OS === 'web') console.info('[feed-member] after router.push', details);
-          }}
+          onPress={() => router.push(profileHref)}
         >
           <Button.Label>{post.profiles?.name ?? 'عضو واصله'}</Button.Label>
         </Button>
