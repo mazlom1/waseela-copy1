@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Share, View } from 'react-native';
-import { Link, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { Pressable } from 'react-native';
 
 import { Input, Button } from 'heroui-native';
 import { Action, Copy, Panel } from '@/components/SocialShell';
@@ -152,9 +153,13 @@ export function FeedPost({
   return (
     <Panel>
       <View className="flex-row items-center gap-2">
-        <Link href={profileHref} push accessibilityLabel="فتح الملف الشخصي">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="فتح الملف الشخصي"
+          onPress={() => router.push(profileHref)}
+        >
           <ProfileAvatar path={post.profiles?.avatar_path} size={44} />
-        </Link>
+        </Pressable>
         <Button variant="secondary" onPress={() => router.push(profileHref)}>
           <Button.Label>{post.profiles?.name ?? 'عضو واصله'}</Button.Label>
         </Button>

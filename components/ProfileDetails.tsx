@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ProfileAvatar } from './ProfileAvatar';
-import { Image, View } from 'react-native';
+import { Image, Platform, Pressable } from 'react-native';
 import { Input } from 'heroui-native';
 import * as Picker from 'expo-image-picker';
 import type { Tables } from '@biltme/backend';
@@ -57,22 +57,36 @@ export function ProfileDetails({
     }
   }
   const [draftAvatar, setDraftAvatar] = useState<Picker.ImagePickerAsset | null>(null);
+  function pickAvatar() {
+    void run(async () => {
+      const asset = await chooseImage();
+      if (asset) setDraftAvatar(asset);
+    });
+  }
   async function upload(
     field: 'avatar_path' | 'cover_path',
     asset: Picker.ImagePickerAsset | null,
   ) {
     if (!asset) return;
-    const mime = asset.mimeType;
+    const file = field === 'avatar_path' && Platform.OS === 'web' ? asset.file : undefined;
+    const mime = file?.type || asset.mimeType;
+    const size =
+      file?.size ??
+      (asset.base64
+        ? Math.floor((asset.base64.length * 3) / 4) - (asset.base64.match(/=+$/)?.[0].length ?? 0)
+        : 0);
     if (
-      !asset.base64 ||
+      !size ||
       !mime ||
       !['image/jpeg', 'image/png', 'image/webp'].includes(mime) ||
-      asset.base64.length * 0.75 > 5242880
+      size > 5242880
     )
       throw new Error('اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز ٥ ميغابايت.');
-    const bytes = Uint8Array.from(atob(asset.base64), (char) => char.charCodeAt(0));
+    const bytes = file
+      ? await file.arrayBuffer()
+      : Uint8Array.from(atob(asset.base64 ?? ''), (char) => char.charCodeAt(0)).buffer;
     const path = `${profile.data.id}/${field}-${Date.now()}.${mime.split('/')[1]}`;
-    const uploaded = await bucket.upload(path, bytes.buffer, { contentType: mime });
+    const uploaded = await bucket.upload(path, bytes, { contentType: mime });
     if (uploaded.error) throw uploaded.error;
     const saved = await bilt
       .from('profiles')
@@ -109,7 +123,13 @@ export function ProfileDetails({
           style={{ width: '100%', height: 140, borderRadius: 12 }}
         />
       )}
-      <View className="self-end">
+      <Pressable
+        className="self-end"
+        disabled={!editing || busy}
+        accessibilityRole={editing ? 'button' : undefined}
+        accessibilityLabel={editing ? 'اختيار صورة شخصية' : undefined}
+        onPress={pickAvatar}
+      >
         {draftAvatar ? (
           <Image
             accessibilityLabel="معاينة الصورة الشخصية"
@@ -120,20 +140,10 @@ export function ProfileDetails({
         ) : (
           <ProfileAvatar path={profile.data.avatar_path} size={80} />
         )}
-      </View>
+      </Pressable>
       {editing ? (
         <>
-          <Action
-            secondary
-            disabled={busy}
-            label="اختيار صورة شخصية"
-            onPress={() =>
-              void run(async () => {
-                const asset = await chooseImage();
-                if (asset) setDraftAvatar(asset);
-              })
-            }
-          />
+          <Action secondary disabled={busy} label="اختيار صورة شخصية" onPress={pickAvatar} />
           {fields.map((f) => (
             <Input
               key={f.key}
