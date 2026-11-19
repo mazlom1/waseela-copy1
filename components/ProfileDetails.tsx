@@ -21,6 +21,15 @@ export async function loadProfile(id: string) {
   return { data, cover };
 }
 
+async function chooseImage() {
+  const result = await Picker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    base64: true,
+    quality: 0.8,
+  });
+  return result.canceled ? null : result.assets[0];
+}
+
 export function ProfileDetails({
   profile,
   refresh,
@@ -47,14 +56,12 @@ export function ProfileDetails({
       setBusy(false);
     }
   }
-  async function upload(field: 'avatar_path' | 'cover_path') {
-    const result = await Picker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      base64: true,
-      quality: 0.8,
-    });
-    if (result.canceled) return;
-    const asset = result.assets[0];
+  const [draftAvatar, setDraftAvatar] = useState<Picker.ImagePickerAsset | null>(null);
+  async function upload(
+    field: 'avatar_path' | 'cover_path',
+    asset: Picker.ImagePickerAsset | null,
+  ) {
+    if (!asset) return;
     const mime = asset.mimeType;
     if (
       !asset.base64 ||
@@ -103,10 +110,30 @@ export function ProfileDetails({
         />
       )}
       <View className="self-end">
-        <ProfileAvatar path={profile.data.avatar_path} size={80} />
+        {draftAvatar ? (
+          <Image
+            accessibilityLabel="معاينة الصورة الشخصية"
+            source={{ uri: draftAvatar.uri }}
+            resizeMode="cover"
+            style={{ width: 80, height: 80, borderRadius: 40 }}
+          />
+        ) : (
+          <ProfileAvatar path={profile.data.avatar_path} size={80} />
+        )}
       </View>
       {editing ? (
         <>
+          <Action
+            secondary
+            disabled={busy}
+            label="اختيار صورة شخصية"
+            onPress={() =>
+              void run(async () => {
+                const asset = await chooseImage();
+                if (asset) setDraftAvatar(asset);
+              })
+            }
+          />
           {fields.map((f) => (
             <Input
               key={f.key}
@@ -132,8 +159,10 @@ export function ProfileDetails({
                   .select('id')
                   .single();
                 if (saveError) throw saveError;
+                if (draftAvatar) await upload('avatar_path', draftAvatar);
+                else await refresh();
+                setDraftAvatar(null);
                 edit(false);
-                await refresh();
               })
             }
           />
@@ -143,6 +172,7 @@ export function ProfileDetails({
             label="إلغاء"
             onPress={() => {
               setError('');
+              setDraftAvatar(null);
               edit(false);
             }}
           />
@@ -165,14 +195,8 @@ export function ProfileDetails({
           <Action
             secondary
             disabled={busy}
-            label={busy ? 'جارٍ رفع الصورة…' : 'تغيير الصورة الشخصية'}
-            onPress={() => void run(() => upload('avatar_path'))}
-          />
-          <Action
-            secondary
-            disabled={busy}
             label="تغيير صورة الغلاف"
-            onPress={() => void run(() => upload('cover_path'))}
+            onPress={() => void run(async () => upload('cover_path', await chooseImage()))}
           />
         </>
       )}
