@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router';
+import { Platform } from 'react-native';
 import { Bell, CircleUserRound, House, Users, UsersRound, Video } from 'lucide-react-native';
 import { blue } from '@/components/SocialShell';
 const tabs = [
@@ -19,9 +20,11 @@ export default function TabLayout() {
         headerStyle: { backgroundColor: blue },
         headerTintColor: '#fff',
         headerShadowVisible: false,
+        headerTitleStyle: { fontFamily: 'NotoSansArabic_400Regular' },
         tabBarActiveTintColor: blue,
         tabBarInactiveTintColor: '#526587',
-        tabBarLabelStyle: { fontSize: 11 },
+        tabBarStyle: Platform.OS === 'web' ? { height: 60, paddingBottom: 6 } : undefined,
+        tabBarLabelStyle: { fontSize: 11, lineHeight: 16, fontFamily: 'NotoSansArabic_400Regular' },
       }}
     >
       {tabs.map(([name, title, Icon]) => (
@@ -31,6 +34,9 @@ export default function TabLayout() {
           options={{
             title,
             headerTitle: name === 'index' ? 'واصله' : title,
+            ...(name === 'index' && Platform.OS === 'web'
+              ? { headerShown: false, tabBarStyle: { display: 'none' } }
+              : {}),
             tabBarIcon: ({ color }) => <Icon size={21} color={color} />,
           }}
         />

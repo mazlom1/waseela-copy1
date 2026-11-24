@@ -149,7 +149,12 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <HeroUINativeProvider>
-        <Stack>
+        <Stack
+          screenOptions={{
+            headerTitleStyle: { fontFamily: 'NotoSansArabic_400Regular' },
+            headerBackButtonDisplayMode: 'minimal',
+          }}
+        >
           <Stack.Screen name="(tabs)" options={{ title: 'Habits', headerShown: false }} />
         </Stack>
         <InstallPrompt />

@@ -35,14 +35,16 @@ export async function loadSection(section: Section, id: string, term: string) {
           .order('created_at', { ascending: false })
           .limit(50),
       );
-    case 'notifications':
-      return rows(
-        await bilt
-          .from('notifications')
-          .select('id,label:body')
-          .order('created_at', { ascending: false })
-          .limit(50),
-      );
+    case 'notifications': {
+      const result = await bilt
+        .from('notifications')
+        .select('id,label:body,created_at')
+        .eq('owner_id', id)
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (result.error) throw new Error(result.error.message);
+      return result.data.map((row) => ({ ...row, timestamp: row.created_at }));
+    }
     case 'profile':
       return rows(await bilt.from('profiles').select('id,label:name').eq('id', id));
     case 'friends': {

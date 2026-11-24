@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Share, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Pressable } from 'react-native';
 
-import { Input, Button } from 'heroui-native';
-import { Action, Copy, Panel } from '@/components/SocialShell';
+import { Input } from 'heroui-native';
+import { Action, Copy } from '@/components/SocialShell';
 import { bilt } from '@/lib/bilt';
 import type { Tables } from '@biltme/backend';
 
@@ -13,17 +13,38 @@ export type FeedRow = Tables<'posts'> & {
   likes: { owner_id: string }[];
 };
 import { ProfileAvatar } from './ProfileAvatar';
+import { HomeCard, HomeControl, HomeLabel, homeColor } from './HomeLayout';
+import { Bookmark } from 'lucide-react-native';
+import { readSavedPosts, toggleSavedPost } from '@/lib/savedPosts';
 type Comment = Tables<'comments'> & { profiles: FeedRow['profiles'] };
 export function FeedPost({
   post,
   userId,
   changed,
+  onSaveChanged,
 }: {
   post: FeedRow;
   userId: string;
   changed: () => Promise<void>;
+  onSaveChanged?: () => void;
 }) {
   const [actionError, setError] = useState('');
+  const [saved, setSaved] = useState<boolean>();
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      void readSavedPosts(userId)
+        .then((ids) => {
+          if (active) setSaved(ids.includes(post.id));
+        })
+        .catch(() => {
+          if (active) setSaved(false);
+        });
+      return () => {
+        active = false;
+      };
+    }, [userId, post.id]),
+  );
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -151,20 +172,42 @@ export function FeedPost({
     setComments(data);
   }
   return (
-    <Panel>
-      <View className="flex-row items-center gap-2">
+    <HomeCard>
+      <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="فتح الملف الشخصي"
           onPress={() => router.push(profileHref)}
+          style={{ borderColor: homeColor.blue, borderWidth: 1, borderRadius: 25 }}
         >
-          <ProfileAvatar path={post.profiles?.avatar_path} size={44} />
+          <ProfileAvatar path={post.profiles?.avatar_path} size={48} />
         </Pressable>
-        <Button variant="secondary" onPress={() => router.push(profileHref)}>
-          <Button.Label>{post.profiles?.name ?? 'عضو واصله'}</Button.Label>
-        </Button>
+        <View style={{ flex: 1, minWidth: 0, alignItems: 'flex-end' }}>
+          <HomeControl
+            label={post.profiles?.name ?? 'عضو واصله'}
+            style={{ minHeight: 31, paddingHorizontal: 0 }}
+            size={16}
+            onPress={() => router.push(profileHref)}
+          />
+          <HomeLabel tone="muted" size={12}>
+            {new Date(post.created_at).toLocaleString('ar')}
+          </HomeLabel>
+        </View>
+        <HomeControl
+          label={saved ? 'إزالة الحفظ' : 'حفظ'}
+          icon={Bookmark}
+          size={12}
+          tone="blue"
+          disabled={busy || saved === undefined}
+          onPress={() =>
+            void run(async () => {
+              const next = await toggleSavedPost(userId, post.id);
+              setSaved(next);
+              onSaveChanged?.();
+            })
+          }
+        />
       </View>
-      <Copy>{new Date(post.created_at).toLocaleString('ar')}</Copy>
       {editing ? (
         <Input
           multiline
@@ -432,6 +475,6 @@ export function FeedPost({
         </>
       )}
       {Boolean(actionError) && <Copy>{actionError}</Copy>}
-    </Panel>
+    </HomeCard>
   );
 }

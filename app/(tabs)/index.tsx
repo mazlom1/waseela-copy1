@@ -1,29 +1,75 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { decode } from 'base64-arraybuffer';
 import { FeedPost, type FeedRow } from '@/components/FeedPost';
-import { Input } from 'heroui-native';
-import { Platform, View } from 'react-native';
+import { Input, PressableFeedback, Skeleton, type InputRef } from 'heroui-native';
 import {
-  Action,
-  Brand,
-  Copy,
-  Empty,
-  Loading,
-  Panel,
-  Shell,
-  useSession,
-} from '@/components/SocialShell';
-import { sections, type Section } from '@/lib/social';
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { Image as ImageIcon, MapPin, Smile, SquarePen, Video, X } from 'lucide-react-native';
+import { Empty, Loading, useSession } from '@/components/SocialShell';
+import {
+  HomeBanner,
+  HomeCard,
+  HomeControl,
+  HomeHeader,
+  HomeInvitation,
+  HomeLabel,
+  HomeShortcuts,
+  HomeSuggestions,
+  homeColor,
+} from '@/components/HomeLayout';
+import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { bilt } from '@/lib/bilt';
 const pageSize = 15;
 export default function Home() {
   const session = useSession();
   const user = session?.user;
   const id = user?.id;
-  const name = String(user?.user_metadata.name || 'عضو واصله').slice(0, 80);
-  const { post } = useLocalSearchParams<{ post?: string }>();
+  const defaultName = String(user?.user_metadata.name || 'عضو واصله').slice(0, 80);
+  const [profile, setProfile] = useState<{
+    id: string;
+    name: string;
+    avatar_path: string | null;
+  }>();
+  const currentProfile = profile?.id === id ? profile : undefined;
+  const name = currentProfile?.name ?? defaultName;
+  const { width } = useWindowDimensions();
+  const desktop = width >= 1050;
+  const web = Platform.OS === 'web';
+  const pageWidth = Math.min(width, 1640);
+  const leftWidth = desktop ? Math.round(pageWidth * 0.15) : 0;
+  const rightWidth = desktop ? Math.round(pageWidth * 0.21) : 0;
+  const mainWidth = pageWidth - leftWidth - (desktop ? 36 : 24);
+  const input = useRef<InputRef>(null);
+  const list = useRef<FlatList<FeedRow>>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!id) return undefined;
+      let active = true;
+      void bilt
+        .from('profiles')
+        .select('id,name,avatar_path')
+        .eq('id', id)
+        .maybeSingle()
+        .then(({ data, error }) => {
+          if (active && !error) setProfile(data ?? undefined);
+        });
+      return () => {
+        active = false;
+      };
+    }, [id]),
+  );
+  const { post, compose: composeParam } = useLocalSearchParams<{
+    post?: string;
+    compose?: string;
+  }>();
   const [asset, setAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [more, setMore] = useState(false);
   const [paging, setPaging] = useState(false);
@@ -72,29 +118,50 @@ export default function Home() {
       void refresh();
     }, [refresh]),
   );
-  async function pick() {
+  const [publishError, setPublishError] = useState('');
+  const [annotation, setAnnotation] = useState<'feeling' | 'place'>();
+  const [feeling, setFeeling] = useState('');
+  const [place, setPlace] = useState('');
+  const postBody = [
+    body.trim(),
+    feeling.trim() && `المشاعر والنشاط: ${feeling.trim()}`,
+    place.trim() && `الموقع: ${place.trim()}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  function editAnnotation(kind: 'feeling' | 'place') {
+    if (!session) authenticate('login');
+    else setAnnotation((current) => (current === kind ? undefined : kind));
+  }
+  async function pick(kind: 'images' | 'videos') {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images', 'videos'],
-        base64: Platform.OS !== 'web',
+        mediaTypes: [kind],
+        base64: Platform.OS !== 'web' && kind === 'images',
       });
       if (!result.canceled) {
         setAsset(result.assets[0]);
-        E('');
+        setPublishError('');
       }
     } catch {
-      E('تعذر فتح مكتبة الصور');
+      setPublishError('تعذر فتح مكتبة الوسائط');
     }
   }
   async function publish() {
-    if (!id || busy || (!body.trim() && !asset)) return;
+    if (!id || busy || (!postBody && !asset)) return;
+    if (postBody.length > 3000) {
+      setPublishError('اختصر المنشور إلى ٣٠٠٠ حرف أو أقل.');
+      return;
+    }
     B(true);
-    E('');
+    setPublishError('');
     const bucket = bilt.storage.from('feed-attachments');
     let path: string | null = null;
     try {
-      const profile = await bilt.from('profiles').upsert({ id, name }, { ignoreDuplicates: true });
-      if (profile.error) throw new Error(profile.error.message);
+      const profileResult = await bilt
+        .from('profiles')
+        .upsert({ id, name }, { ignoreDuplicates: true });
+      if (profileResult.error) throw new Error(profileResult.error.message);
       if (asset) {
         const nativePhoto = Platform.OS !== 'web' && asset.type !== 'video';
         const encoded = nativePhoto ? asset.base64 : null;
@@ -131,150 +198,320 @@ export default function Home() {
       }
       const result = await bilt.from('posts').insert({
         owner_id: id,
-        body: body.trim(),
+        body: postBody,
         attachment_path: path,
         attachment_kind: asset ? (asset.type === 'video' ? 'video' : 'photo') : null,
       });
       if (result.error) throw new Error(result.error.message);
       path = null;
       T('');
+      setFeeling('');
+      setPlace('');
+      setAnnotation(undefined);
       setAsset(null);
       await refresh();
     } catch (err) {
       if (path) await bucket.remove([path]);
-      E(err instanceof Error ? err.message : 'تعذر النشر');
+      setPublishError(err instanceof Error ? err.message : 'تعذر النشر');
     } finally {
       B(false);
     }
   }
-  return (
-    <Shell>
-      <Brand />
-      {session === undefined ? (
+  const authenticate = (mode: 'login' | 'register') =>
+    router.push({ pathname: '/auth', params: { mode, ...(post ? { post } : {}) } });
+  function goHome() {
+    if (post) router.replace('/');
+    else {
+      list.current?.scrollToOffset({ offset: 0, animated: false });
+      void refresh();
+    }
+  }
+  function compose() {
+    if (!session) authenticate('login');
+    else if (post) router.replace({ pathname: '/', params: { compose: '1' } });
+    else {
+      list.current?.scrollToOffset({ offset: 0, animated: false });
+      input.current?.focus();
+    }
+  }
+  const side = (
+    <>
+      <HomeSuggestions key={id ?? 'guest'} id={id} name={name} />
+      {session === null && <HomeInvitation />}
+    </>
+  );
+  const composer =
+    session === undefined ? (
+      <HomeCard>
         <Loading />
-      ) : session ? (
-        <>
-          {post ? (
-            <Action secondary label="كل المنشورات" onPress={() => router.replace('/')} />
-          ) : (
-            <Panel>
-              <Copy large>آخر المنشورات</Copy>
-              <Input
-                value={body}
-                onChangeText={T}
-                maxLength={3000}
-                style={{ textAlign: 'right' }}
-                placeholder="ما الذي يدور في ذهنك؟"
-                accessibilityLabel="نص المنشور"
-              />
-              <Action
-                secondary
-                disabled={busy}
-                label={asset ? 'تغيير المرفق' : 'إضافة صورة أو فيديو'}
-                onPress={() => void pick()}
-              />
-              {asset && (
-                <>
-                  <Copy>{asset.fileName ?? (asset.type === 'video' ? 'فيديو' : 'صورة')}</Copy>
-                  <Action
-                    secondary
-                    disabled={busy}
-                    label="إزالة المرفق"
-                    onPress={() => setAsset(null)}
-                  />
-                </>
+      </HomeCard>
+    ) : (
+      <HomeCard>
+        {post ? (
+          <HomeControl label="كل المنشورات" tone="blue" onPress={goHome} />
+        ) : (
+          <>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <PressableFeedback
+                accessibilityRole="button"
+                accessibilityLabel={session ? 'فتح الملف الشخصي' : 'تسجيل الدخول'}
+                onPress={() => (session ? router.push('/profile') : authenticate('login'))}
+              >
+                <ProfileAvatar path={currentProfile?.avatar_path} size={desktop ? 57 : 36} />
+              </PressableFeedback>
+              {session ? (
+                <Input
+                  ref={input}
+                  value={body}
+                  onChangeText={T}
+                  maxLength={3000}
+                  multiline
+                  autoFocus={composeParam === '1'}
+                  style={{
+                    flex: 1,
+                    minWidth: 0,
+                    minHeight: 48,
+                    textAlign: 'right',
+                    backgroundColor: homeColor.tint,
+                    borderRadius: 16,
+                  }}
+                  placeholder="ما الذي يدور في ذهنك؟"
+                  accessibilityLabel="نص المنشور"
+                />
+              ) : (
+                <HomeControl
+                  label="ما الذي يدور في ذهنك؟"
+                  filled="tint"
+                  tone="muted"
+                  size={width < 370 ? 11 : 14}
+                  style={{ flex: 1, paddingHorizontal: 4, justifyContent: 'flex-start' }}
+                  onPress={() => authenticate('login')}
+                />
               )}
-              <Action
+              <HomeControl
+                icon={desktop ? SquarePen : undefined}
                 label={busy ? 'جارٍ النشر…' : 'نشر'}
-                disabled={busy || (!body.trim() && !asset)}
-                onPress={() => void publish()}
+                filled="blue"
+                tone="paper"
+                disabled={Boolean(session) && (busy || (!postBody && !asset))}
+                onPress={() => (session ? void publish() : authenticate('login'))}
               />
-            </Panel>
-          )}
-          {feedError ? (
-            <Panel>
-              <Copy>{feedError}</Copy>
-              <Action label="إعادة المحاولة" onPress={() => void refresh()} />
-            </Panel>
-          ) : loading ? (
-            <Loading />
-          ) : posts.length ? (
-            posts.map((row) => (
-              <FeedPost
-                key={row.id}
-                post={row}
-                userId={session.user.id}
-                changed={async () => {
-                  const { data, error } = await bilt
-                    .from('posts')
-                    .select(
-                      '*,profiles:profiles!posts_owner_id_fkey(name,avatar_path),likes(owner_id)',
-                    )
-                    .eq('id', row.id)
-                    .maybeSingle();
-                  if (error) throw new Error(error.message);
-                  S((current) =>
-                    current.flatMap((item) => (item.id === row.id ? (data ? [data] : []) : [item])),
-                  );
-                }}
+            </View>
+            <View
+              style={{
+                flexDirection: 'row-reverse',
+                flexWrap: 'wrap',
+                justifyContent: 'space-evenly',
+                borderTopWidth: 1,
+                borderTopColor: homeColor.line,
+              }}
+            >
+              <HomeControl
+                label="موقع"
+                icon={MapPin}
+                iconTone="video"
+                size={desktop ? 14 : 12}
+                style={desktop ? undefined : { width: '50%' }}
+                disabled={busy}
+                selected={annotation === 'place'}
+                onPress={() => editAnnotation('place')}
               />
-            ))
-          ) : (
-            <Panel>
-              <Empty text={post ? 'هذا المنشور غير متاح.' : 'اكتب أول منشور ليظهر هنا.'} />
-            </Panel>
+              <HomeControl
+                label="مشاعر ونشاطات"
+                icon={Smile}
+                iconTone="blue"
+                size={desktop ? 14 : 12}
+                style={desktop ? undefined : { width: '50%' }}
+                disabled={busy}
+                selected={annotation === 'feeling'}
+                onPress={() => editAnnotation('feeling')}
+              />
+              <HomeControl
+                label="إضافة صورة"
+                icon={ImageIcon}
+                iconTone="photo"
+                style={desktop ? undefined : { width: '50%' }}
+                disabled={busy}
+                onPress={() => (session ? void pick('images') : authenticate('login'))}
+              />
+              <HomeControl
+                label="إضافة فيديو"
+                icon={Video}
+                iconTone="video"
+                style={desktop ? undefined : { width: '50%' }}
+                disabled={busy}
+                onPress={() => (session ? void pick('videos') : authenticate('login'))}
+              />
+            </View>
+            {annotation && session && (
+              <Input
+                key={annotation}
+                value={annotation === 'place' ? place : feeling}
+                onChangeText={annotation === 'place' ? setPlace : setFeeling}
+                maxLength={120}
+                accessibilityLabel={annotation === 'place' ? 'اسم المكان' : 'الشعور أو النشاط'}
+                placeholder={annotation === 'place' ? 'اكتب اسم المكان' : 'اكتب شعورك أو نشاطك'}
+                style={{ textAlign: 'right' }}
+              />
+            )}
+            {asset && (
+              <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <HomeLabel lines={1}>
+                    {asset.fileName ?? (asset.type === 'video' ? 'فيديو مرفق' : 'صورة مرفقة')}
+                  </HomeLabel>
+                </View>
+                <HomeControl
+                  label="إزالة المرفق"
+                  icon={X}
+                  disabled={busy}
+                  onPress={() => setAsset(null)}
+                />
+              </View>
+            )}
+            {publishError && <HomeLabel>{publishError}</HomeLabel>}
+          </>
+        )}
+      </HomeCard>
+    );
+  const shown = Boolean(session) && !loading && !feedError;
+  const renderFeed = (
+    <FlatList
+      ref={list}
+      style={{ flex: 1 }}
+      contentContainerStyle={{ paddingBottom: 16, gap: 12 }}
+      keyboardShouldPersistTaps="handled"
+      data={shown ? posts : []}
+      keyExtractor={(row) => row.id}
+      ListHeaderComponent={
+        <View style={{ gap: 12 }}>
+          {!desktop && !post && (
+            <>
+              <HomeBanner width={mainWidth} />
+              <HomeShortcuts desktop={false} compose={compose} />
+            </>
           )}
-          {!loading && !feedError && more && posts.length > 0 && (
-            <Action
-              secondary
-              disabled={paging}
+          {composer}
+        </View>
+      }
+      ListEmptyComponent={
+        session === null ? (
+          <HomeCard>
+            <HomeLabel strong size={18}>
+              أهلًا بك في واصله
+            </HomeLabel>
+            <HomeControl
+              label="تسجيل الدخول"
+              filled="blue"
+              tone="paper"
+              onPress={() => authenticate('login')}
+            />
+            {post && (
+              <HomeControl
+                label="إنشاء حساب"
+                tone="blue"
+                onPress={() => authenticate('register')}
+              />
+            )}
+          </HomeCard>
+        ) : !session ? undefined : feedError ? (
+          <HomeCard>
+            <HomeLabel>{feedError}</HomeLabel>
+            <HomeControl label="إعادة المحاولة" tone="blue" onPress={() => void refresh()} />
+          </HomeCard>
+        ) : loading ? (
+          <HomeCard>
+            <Skeleton className="h-10 rounded-lg" />
+            <Skeleton className="h-20 rounded-lg" />
+          </HomeCard>
+        ) : (
+          <HomeCard>
+            <Empty text={post ? 'هذا المنشور غير متاح.' : 'اكتب أول منشور ليظهر هنا.'} />
+            {!post && <HomeControl label="إنشاء منشور" tone="blue" onPress={compose} />}
+          </HomeCard>
+        )
+      }
+      renderItem={({ item }) => (
+        <FeedPost
+          post={item}
+          userId={id ?? ''}
+          changed={async () => {
+            const { data, error } = await bilt
+              .from('posts')
+              .select('*,profiles:profiles!posts_owner_id_fkey(name,avatar_path),likes(owner_id)')
+              .eq('id', item.id)
+              .maybeSingle();
+            if (error) throw new Error(error.message);
+            S((current) =>
+              current.flatMap((row) => (row.id === item.id ? (data ? [data] : []) : [row])),
+            );
+          }}
+        />
+      )}
+      ListFooterComponent={
+        <View style={{ gap: 12 }}>
+          {shown && more && posts.length > 0 && (
+            <HomeControl
               label={paging ? 'جارٍ التحميل…' : 'عرض المزيد'}
+              filled="paper"
+              tone="blue"
+              disabled={paging}
               onPress={() => void refresh(posts[posts.length - 1])}
             />
           )}
-        </>
-      ) : (
-        <Panel>
-          <Copy large>أهلاً بك في واصله</Copy>
-          <Action
-            label="تسجيل الدخول"
-            onPress={() =>
-              router.push({
-                pathname: '/auth',
-                params: { mode: 'login', ...(post ? { post } : {}) },
-              })
-            }
-          />
-          <Action
-            secondary
-            label="إنشاء حساب"
-            onPress={() =>
-              router.push({
-                pathname: '/auth',
-                params: { mode: 'register', ...(post ? { post } : {}) },
-              })
-            }
-          />
-        </Panel>
-      )}
-      <Panel>
-        <Copy large>اختصارات</Copy>
-        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 }}>
-          {Object.keys(sections)
-            .filter((key): key is Section => Object.hasOwn(sections, key))
-            .filter(
-              (key) => !['friends', 'groups', 'videos', 'notifications', 'profile'].includes(key),
-            )
-            .map((key) => (
-              <Action
-                secondary
-                key={key}
-                label={sections[key]}
-                onPress={() => router.push({ pathname: '/section', params: { section: key } })}
-              />
-            ))}
+          {!desktop && !post && side}
         </View>
-      </Panel>
-    </Shell>
+      }
+    />
+  );
+  return (
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: homeColor.ground }}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      {web && (
+        <HomeHeader
+          desktop={desktop}
+          mobile={width < 800}
+          name={name}
+          avatar={currentProfile?.avatar_path}
+          signedIn={Boolean(session)}
+          onHome={goHome}
+        />
+      )}
+      <View
+        style={{
+          flex: 1,
+          width: pageWidth,
+          alignSelf: 'center',
+          paddingHorizontal: 12,
+          paddingTop: 12,
+          flexDirection: 'row',
+          gap: 12,
+        }}
+      >
+        {desktop && (
+          <View style={{ width: leftWidth, paddingTop: 17 }}>
+            <HomeShortcuts desktop compose={compose} />
+          </View>
+        )}
+        <View style={{ flex: 1, minWidth: 0, gap: 14 }}>
+          {desktop && !post && <HomeBanner width={mainWidth} />}
+          <View style={{ flex: 1, flexDirection: 'row', gap: 14 }}>
+            {renderFeed}
+            {desktop && !post && (
+              <View style={{ width: rightWidth }}>
+                <ScrollView
+                  contentContainerStyle={{ gap: 12, paddingBottom: 15 }}
+                  showsVerticalScrollIndicator={false}
+                >
+                  {side}
+                </ScrollView>
+              </View>
+            )}
+          </View>
+        </View>
+      </View>
+    </KeyboardAvoidingView>
   );
 }

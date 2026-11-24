@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, usePathname } from 'expo-router';
 import { Action, Copy, Empty, Loading, Panel, Shell, useSession } from './SocialShell';
 import { People } from './People';
 import { LocalGames } from './LocalGames';
@@ -7,6 +7,8 @@ import { GroupSpace } from './GroupSpace';
 import { ProfileDetails, loadProfile } from './ProfileDetails';
 import { bilt } from '@/lib/bilt';
 import { loadSection, sections, type Section } from '@/lib/social';
+import { PostCollection } from './PostCollection';
+import { goBackOrReplace } from '@/lib/navigation';
 const empty: Partial<Record<Section, string>> = {
   photos: 'لا توجد صور بعد.',
   videos: 'لا توجد فيديوهات بعد.',
@@ -18,6 +20,12 @@ const empty: Partial<Record<Section, string>> = {
 };
 export function SocialSection({ section }: { section: Section }) {
   const session = useSession();
+  const directSection = usePathname() === '/section';
+  const { group, create, notification } = useLocalSearchParams<{
+    group?: string;
+    create?: string;
+    notification?: string;
+  }>();
   const id = session?.user.id;
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof loadProfile>>>();
   const [rows, R] = useState<Awaited<ReturnType<typeof loadSection>>>([]),
@@ -63,11 +71,17 @@ export function SocialSection({ section }: { section: Section }) {
     else P(!privacy);
     B(false);
   }
+  const selectedNote = rows.find((row) => row.id === notification);
+  if (id && (section === 'photos' || section === 'videos' || section === 'memories')) {
+    return <PostCollection key={`${section}:${id}`} id={id} kind={section} />;
+  }
   return (
     <Shell>
       <Panel>
         <Copy large>{sections[section]}</Copy>
-        {section === 'games' ? (
+        {section === 'marketplace' ? (
+          <Empty text="السوق غير متاح حاليًا." />
+        ) : section === 'games' ? (
           <LocalGames />
         ) : section === 'help' ? (
           <Copy>
@@ -84,7 +98,12 @@ export function SocialSection({ section }: { section: Section }) {
         ) : section === 'friends' || section === 'search' ? (
           <People key={`${id}:${section}`} id={session.user.id} search={section === 'search'} />
         ) : section === 'groups' ? (
-          <GroupSpace key={id} id={session.user.id} />
+          <GroupSpace
+            key={`${id}:${group ?? ''}:${create ?? ''}`}
+            id={session.user.id}
+            initialGroup={group}
+            create={create === '1'}
+          />
         ) : (
           <>
             {error ? (
@@ -129,14 +148,44 @@ export function SocialSection({ section }: { section: Section }) {
                   }
                 />
               </>
+            ) : section === 'notifications' && notification ? (
+              <>
+                <Action
+                  secondary
+                  label="كل الإشعارات"
+                  onPress={() => router.setParams({ notification: '' })}
+                />
+                {selectedNote ? (
+                  <>
+                    <Copy>{selectedNote.label}</Copy>
+                    {'timestamp' in selectedNote && (
+                      <Copy>{new Date(String(selectedNote.timestamp)).toLocaleString('ar')}</Copy>
+                    )}
+                  </>
+                ) : (
+                  <Empty text="هذا الإشعار غير متاح." />
+                )}
+              </>
             ) : rows.length ? (
-              rows.map((row) => <Copy key={row.id}>{row.label}</Copy>)
+              rows.map((row) =>
+                section === 'notifications' ? (
+                  <Action
+                    key={row.id}
+                    secondary
+                    label={row.label.length > 95 ? `${row.label.slice(0, 95)}…` : row.label}
+                    onPress={() => router.setParams({ notification: row.id })}
+                  />
+                ) : (
+                  <Copy key={row.id}>{row.label}</Copy>
+                ),
+              )
             ) : (
               <Empty text={empty[section] ?? 'هذا القسم غير متاح بعد.'} />
             )}
           </>
         )}
       </Panel>
+      {directSection && <Action secondary label="رجوع" onPress={() => goBackOrReplace('/')} />}
     </Shell>
   );
 }

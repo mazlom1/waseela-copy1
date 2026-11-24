@@ -4,10 +4,18 @@ import { Input } from 'heroui-native';
 import { Action, Copy, Empty, Loading } from './SocialShell';
 import { bilt } from '@/lib/bilt';
 import type { Tables } from '@biltme/backend';
-export function GroupSpace({ id }: { id: string }) {
+export function GroupSpace({
+  id,
+  initialGroup = '',
+  create = false,
+}: {
+  id: string;
+  initialGroup?: string;
+  create?: boolean;
+}) {
   const [groups, G] = useState<Tables<'groups'>[]>([]),
-    [selected, S] = useState(''),
-    [editing, D] = useState(false),
+    [selected, S] = useState(initialGroup),
+    [editing, D] = useState(create),
     [name, N] = useState(''),
     [privacy, V] = useState(false),
     [busy, B] = useState(true),
