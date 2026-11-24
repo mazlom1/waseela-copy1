@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 import { FlatList, KeyboardAvoidingView, Platform, View } from 'react-native';
-import { FeedPost, type FeedRow } from './FeedPost';
+import { FeedPost } from './FeedPost';
+import { feedPostFields } from '@/lib/feedPost';
+import type { FeedRow } from '@/lib/feedPost';
 import { Action, Copy, Empty, Loading, Panel } from './SocialShell';
 import { bilt } from '@/lib/bilt';
 import { goBackOrReplace } from '@/lib/navigation';
 import { readSavedPosts } from '@/lib/savedPosts';
 
-const postFields =
-  '*,profiles:profiles!posts_owner_id_fkey(name,avatar_path),likes(owner_id)' as const;
 const titles = {
   photos: 'الصور',
   videos: 'الفيديوهات',
@@ -32,7 +32,7 @@ export function PostCollection({ id, kind }: { id: string; kind: CollectionKind 
           const ids = await readSavedPosts(id);
           const page = ids.slice(start, start + size);
           const { data, error: issue } = page.length
-            ? await bilt.from('posts').select(postFields).in('id', page)
+            ? await bilt.from('posts').select(feedPostFields).in('id', page)
             : { data: [], error: null };
           if (issue) throw new Error(issue.message);
           const ordered = page.flatMap((key) => data.filter((post) => post.id === key));
@@ -41,7 +41,7 @@ export function PostCollection({ id, kind }: { id: string; kind: CollectionKind 
         } else {
           const query = bilt
             .from('posts')
-            .select(postFields)
+            .select(feedPostFields)
             .order('created_at', { ascending: false })
             .order('id', { ascending: false })
             .range(start, start + size);
@@ -142,7 +142,7 @@ export function PostCollection({ id, kind }: { id: string; kind: CollectionKind 
             changed={async () => {
               const { data, error: issue } = await bilt
                 .from('posts')
-                .select(postFields)
+                .select(feedPostFields)
                 .eq('id', item.id)
                 .maybeSingle();
               if (issue) throw new Error(issue.message);

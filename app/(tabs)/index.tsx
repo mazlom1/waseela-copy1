@@ -2,7 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { decode } from 'base64-arraybuffer';
-import { FeedPost, type FeedRow } from '@/components/FeedPost';
+import { FeedPost } from '@/components/FeedPost';
+import { feedPostFields, type FeedRow } from '@/lib/feedPost';
 import { Input, PressableFeedback, Skeleton, type InputRef } from 'heroui-native';
 import {
   FlatList,
@@ -85,7 +86,7 @@ export default function Home() {
       else L(true);
       let query = bilt
         .from('posts')
-        .select('*,profiles:profiles!posts_owner_id_fkey(name,avatar_path),likes(owner_id)')
+        .select(feedPostFields)
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .limit(pageSize + 1);
@@ -438,7 +439,7 @@ export default function Home() {
           changed={async () => {
             const { data, error } = await bilt
               .from('posts')
-              .select('*,profiles:profiles!posts_owner_id_fkey(name,avatar_path),likes(owner_id)')
+              .select(feedPostFields)
               .eq('id', item.id)
               .maybeSingle();
             if (error) throw new Error(error.message);

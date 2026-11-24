@@ -3,15 +3,13 @@ import { Image, Linking, Platform, Share, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Pressable } from 'react-native';
 
-import { Input } from 'heroui-native';
+import { Dialog, Input } from 'heroui-native';
+import * as Haptics from 'expo-haptics';
 import { Action, Copy } from '@/components/SocialShell';
 import { bilt } from '@/lib/bilt';
+import type { FeedRow } from '@/lib/feedPost';
 import type { Tables } from '@biltme/backend';
-
-export type FeedRow = Tables<'posts'> & {
-  profiles: { name: string; avatar_path: string | null } | null;
-  likes: { owner_id: string }[];
-};
+import { PostReactionBar, type Reaction } from './PostReactionBar';
 import { ProfileAvatar } from './ProfileAvatar';
 import { HomeCard, HomeControl, HomeLabel, homeColor } from './HomeLayout';
 import { Bookmark } from 'lucide-react-native';
@@ -148,7 +146,70 @@ export function FeedPost({
     };
     // eslint-disable-next-line react/exhaustive-effect-dependencies -- Retrying must re-sign the same path.
   }, [photoPath, photoAttempt, reportPhoto]);
-  const liked = post.likes.some((like) => like.owner_id === userId);
+  const currentReaction = post.likes.find((like) => like.owner_id === userId)?.reaction;
+  const selected =
+    currentReaction === 'like' || currentReaction === 'love' ? currentReaction : undefined;
+  const [shareOpen, setShareOpen] = useState(false);
+  const postLink = `https://9eb7fefd-14de-4c48-a02f-d697207a9102.web.bilt.me/?post=${encodeURIComponent(post.id)}`;
+  const shareText = 'شاهد هذا المنشور على واصله';
+  const shareMessage = `${shareText}\n${postLink}`;
+  const canWebShare =
+    Platform.OS === 'web' &&
+    typeof navigator !== 'undefined' &&
+    typeof navigator.share === 'function';
+  async function recordShare() {
+    const { error } = await bilt.rpc('record_post_share', { target_post: post.id });
+    if (error) throw new Error(error.message);
+    await changed();
+  }
+  function openShare() {
+    if (Platform.OS === 'web') {
+      setShareOpen(true);
+      return;
+    }
+    void run(async () => {
+      const result = await Share.share({ message: shareMessage });
+      // Android reports sharedAction when presenting the chooser, even on dismissal.
+      if (Platform.OS === 'ios' && result.action === Share.sharedAction) await recordShare();
+    });
+  }
+  function shareOnWeb() {
+    void run(async () => {
+      try {
+        await navigator.share({ text: shareText, url: postLink });
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') return;
+        throw new Error('تعذرت المشاركة. يمكنك نسخ رابط المنشور.', { cause: error });
+      }
+      setShareOpen(false);
+      await recordShare();
+    });
+  }
+  function copyShareLink() {
+    void run(async () => {
+      try {
+        await navigator.clipboard.writeText(postLink);
+        window.alert('تم نسخ رابط المنشور.');
+      } catch {
+        window.prompt('انسخ رابط المنشور:', postLink);
+      }
+      setShareOpen(false);
+    });
+  }
+  function react(reaction: Reaction) {
+    void run(async () => {
+      const key = { post_id: post.id, owner_id: userId };
+      const result =
+        selected === reaction
+          ? await bilt.from('likes').delete().match(key)
+          : selected
+            ? await bilt.from('likes').update({ reaction }).match(key)
+            : await bilt.from('likes').insert({ ...key, reaction });
+      if (result.error) throw new Error(result.error.message);
+      await changed();
+      void Haptics.selectionAsync();
+    });
+  }
   async function run(work: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -157,6 +218,7 @@ export function FeedPost({
       await work();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر إكمال العملية');
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setBusy(false);
     }
@@ -293,136 +355,116 @@ export function FeedPost({
           }
         />
       )}
-      <View style={{ flexDirection: 'row-reverse', gap: 4 }}>
-        <Action
-          compact
-          secondary
-          disabled={busy}
-          label={`${liked ? 'إلغاء الإعجاب' : 'إعجاب'} (${post.likes.length})`}
-          onPress={() =>
-            void run(async () => {
-              const result = liked
-                ? await bilt.from('likes').delete().eq('post_id', post.id).eq('owner_id', userId)
-                : await bilt.from('likes').insert({ post_id: post.id, owner_id: userId });
-              if (result.error) throw new Error(result.error.message);
-              await changed();
-            })
-          }
-        />
-        <Action
-          compact
-          secondary
-          disabled={busy}
-          label={comments ? 'إخفاء التعليقات' : 'التعليقات'}
-          onPress={() => (comments ? setComments(null) : void run(loadComments))}
-        />
-        <Action
-          compact
-          secondary
-          disabled={busy}
-          label="مشاركة"
-          onPress={() =>
-            void run(async () => {
-              const postLink = `https://9eb7fefd-14de-4c48-a02f-d697207a9102.web.bilt.me/?post=${encodeURIComponent(post.id)}`;
-              const shareText = 'شاهد هذا المنشور على واصله';
-              const message = `${shareText}\n${postLink}`;
-              if (Platform.OS !== 'web') {
-                await Share.share({ message });
+      {post.owner_id === userId && (
+        <View style={{ flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 4 }}>
+          <Action
+            compact
+            secondary
+            disabled={busy || (editing && !draft.trim() && !post.attachment_path)}
+            label={editing ? 'حفظ' : 'تعديل'}
+            onPress={() => {
+              if (!editing) {
+                setDraft(post.body);
+                setEditing(true);
                 return;
               }
-              if (typeof navigator.share === 'function') {
-                try {
-                  await navigator.share({ text: shareText, url: postLink });
-                  return;
-                } catch (error) {
-                  if (error instanceof Error && error.name === 'AbortError') return;
-                }
-              }
-              try {
-                await navigator.clipboard.writeText(message);
-                window.alert('تم نسخ نص المشاركة ورابط المنشور.');
-              } catch {
-                window.prompt('انسخ نص المشاركة ورابط المنشور:', message);
-              }
-            })
-          }
-        />
-        {post.owner_id === userId && (
-          <>
-            <Action
-              compact
-              secondary
-              disabled={busy || (editing && !draft.trim() && !post.attachment_path)}
-              label={editing ? 'حفظ' : 'تعديل'}
-              onPress={() => {
-                if (!editing) {
-                  setDraft(post.body);
-                  setEditing(true);
-                  return;
-                }
-                void run(async () => {
-                  const { error } = await bilt
-                    .from('posts')
-                    .update({ body: draft.trim() })
-                    .eq('id', post.id)
-                    .eq('owner_id', userId);
-                  if (error) throw new Error(error.message);
-                  setEditing(false);
-                  await changed();
-                });
-              }}
-            />
-            {editing && (
-              <Action
-                compact
-                secondary
-                disabled={busy}
-                label="إلغاء"
-                onPress={() => setEditing(false)}
-              />
-            )}
+              void run(async () => {
+                const { error } = await bilt
+                  .from('posts')
+                  .update({ body: draft.trim() })
+                  .eq('id', post.id)
+                  .eq('owner_id', userId);
+                if (error) throw new Error(error.message);
+                setEditing(false);
+                await changed();
+              });
+            }}
+          />
+          {editing && (
             <Action
               compact
               secondary
               disabled={busy}
-              label={confirm ? 'تأكيد الحذف' : 'حذف'}
-              onPress={() => {
-                if (!confirm) {
-                  setConfirm(true);
-                  return;
-                }
-                void run(async () => {
-                  const { error } = await bilt
-                    .from('posts')
-                    .delete()
-                    .eq('id', post.id)
-                    .eq('owner_id', userId);
-                  if (error) throw new Error(error.message);
-                  if (post.attachment_path) {
-                    const result = await bilt.storage
-                      .from('feed-attachments')
-                      .remove([post.attachment_path]);
-                    if (result.error) {
-                      await changed();
-                      throw new Error(result.error.message);
-                    }
-                  }
-                  await changed();
-                });
-              }}
+              label="إلغاء"
+              onPress={() => setEditing(false)}
             />
-            {confirm && (
-              <Action
-                compact
-                secondary
-                disabled={busy}
-                label="تراجع"
-                onPress={() => setConfirm(false)}
-              />
-            )}
-          </>
-        )}
-      </View>
+          )}
+          <Action
+            compact
+            secondary
+            disabled={busy}
+            label={confirm ? 'تأكيد الحذف' : 'حذف'}
+            onPress={() => {
+              if (!confirm) {
+                setConfirm(true);
+                return;
+              }
+              void run(async () => {
+                const { error } = await bilt
+                  .from('posts')
+                  .delete()
+                  .eq('id', post.id)
+                  .eq('owner_id', userId);
+                if (error) throw new Error(error.message);
+                if (post.attachment_path) {
+                  const result = await bilt.storage
+                    .from('feed-attachments')
+                    .remove([post.attachment_path]);
+                  if (result.error) {
+                    await changed();
+                    throw new Error(result.error.message);
+                  }
+                }
+                await changed();
+              });
+            }}
+          />
+          {confirm && (
+            <Action
+              compact
+              secondary
+              disabled={busy}
+              label="تراجع"
+              onPress={() => setConfirm(false)}
+            />
+          )}
+        </View>
+      )}
+      <PostReactionBar
+        selected={selected}
+        likes={post.likes.filter(({ reaction }) => reaction === 'like').length}
+        loves={post.likes.filter(({ reaction }) => reaction === 'love').length}
+        shares={post.post_shares.length}
+        comments={post.comments.length}
+        busy={busy}
+        commentsOpen={comments !== null}
+        onReact={react}
+        onComments={() => (comments ? setComments(null) : void run(loadComments))}
+        onShare={openShare}
+      />
+      {Platform.OS === 'web' && shareOpen && (
+        <Dialog isOpen={shareOpen} onOpenChange={setShareOpen}>
+          <Dialog.Portal>
+            <Dialog.Overlay />
+            <Dialog.Content>
+              <Dialog.Title style={{ textAlign: 'right' }}>مشاركة المنشور</Dialog.Title>
+              <View style={{ gap: 8 }}>
+                {canWebShare && (
+                  <Action label="مشاركة عبر تطبيق" disabled={busy} onPress={shareOnWeb} />
+                )}
+                <Action
+                  secondary={canWebShare}
+                  label="نسخ الرابط"
+                  disabled={busy}
+                  onPress={copyShareLink}
+                />
+                <Action secondary label="إغلاق" onPress={() => setShareOpen(false)} />
+                {Boolean(actionError) && <Copy>{actionError}</Copy>}
+              </View>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog>
+      )}
       {comments && (
         <>
           {!comments.length && <Copy>اكتب أول تعليق.</Copy>}
@@ -468,7 +510,7 @@ export function FeedPost({
                 if (error) throw new Error(error.message);
                 setText('');
                 setReply(null);
-                await loadComments();
+                await Promise.all([loadComments(), changed()]);
               })
             }
           />

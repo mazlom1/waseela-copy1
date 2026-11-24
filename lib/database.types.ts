@@ -231,14 +231,17 @@ declare module '@biltme/backend' {
           Row: {
             post_id: string
             owner_id: string
+            reaction: 'like' | 'love'
           }
           Insert: {
             post_id: string
             owner_id: string
+            reaction?: 'like' | 'love'
           }
           Update: {
             post_id?: string
             owner_id?: string
+            reaction?: 'like' | 'love'
           }
           Relationships: [
             {
@@ -356,6 +359,29 @@ declare module '@biltme/backend' {
               columns: ['owner_id']
               isOneToOne: false
               referencedRelation: 'profiles'
+              referencedColumns: ['id']
+            },
+          ]
+        }
+        post_shares: {
+          Row: {
+            id: string
+            post_id: string
+          }
+          Insert: {
+            id?: string
+            post_id: string
+          }
+          Update: {
+            id?: string
+            post_id?: string
+          }
+          Relationships: [
+            {
+              foreignKeyName: 'post_shares_post_id_fkey'
+              columns: ['post_id']
+              isOneToOne: false
+              referencedRelation: 'posts'
               referencedColumns: ['id']
             },
           ]
@@ -543,6 +569,12 @@ declare module '@biltme/backend' {
           Args: {
             peer: string
             ids: string[]
+          }
+          Returns: undefined
+        }
+        record_post_share: {
+          Args: {
+            target_post: string
           }
           Returns: undefined
         }
