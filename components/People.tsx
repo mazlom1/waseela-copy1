@@ -3,12 +3,13 @@ import { useFocusEffect, router } from 'expo-router';
 import { Input } from 'heroui-native';
 import { Action, Copy, Empty, Loading } from './SocialShell';
 import { bilt } from '@/lib/bilt';
+import { MemberLink } from './MemberLink';
 export function People({ id, search }: { id: string; search: boolean }) {
   const [term, T] = useState(''),
     [query, Q] = useState(''),
     [error, E] = useState(''),
     [busy, B] = useState(true);
-  const [people, P] = useState<{ id: string | null; name: string | null }[]>([]);
+  const [people, P] = useState<{ id: string | null; name: string | null; avatar_path?: string | null }[]>([]);
   const [friends, F] = useState<{ owner_id: string; target_id: string; accepted: boolean }[]>([]);
   const run = useCallback(
     async (write?: () => PromiseLike<{ error: { message: string } | null }>) => {
@@ -96,7 +97,8 @@ export function People({ id, search }: { id: string; search: boolean }) {
           const f = friends.find((r) => r.owner_id === person || r.target_id === person);
           const incoming = f?.target_id === id;
           return (
-            <CopyRow key={person} name={p.name ?? 'عضو'}>
+            <CopyRow key={person}>
+              <MemberLink id={person} name={p.name ?? 'عضو'} avatar={p.avatar_path} size={40} />
               {f?.accepted ? (
                 <Copy>صديق</Copy>
               ) : f ? (
@@ -140,10 +142,9 @@ export function People({ id, search }: { id: string; search: boolean }) {
 }
 import { View } from 'react-native';
 import type { ReactNode } from 'react';
-function CopyRow({ name, children }: { name: string; children: ReactNode }) {
+function CopyRow({ children }: { children: ReactNode }) {
   return (
     <View className="border-border gap-2 border-t py-3">
-      <Copy>{name}</Copy>
       {children}
     </View>
   );

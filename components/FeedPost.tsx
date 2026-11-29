@@ -11,6 +11,8 @@ import type { FeedRow } from '@/lib/feedPost';
 import type { Tables } from '@biltme/backend';
 import { PostReactionBar, type Reaction } from './PostReactionBar';
 import { ProfileAvatar } from './ProfileAvatar';
+import { MemberLink } from './MemberLink';
+import { memberHref } from '@/lib/member';
 import { HomeCard, HomeControl, HomeLabel, homeColor } from './HomeLayout';
 import { Bookmark } from 'lucide-react-native';
 import { readSavedPosts, toggleSavedPost } from '@/lib/savedPosts';
@@ -46,7 +48,7 @@ export function FeedPost({
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const profileHref = { pathname: '/member', params: { id: post.owner_id } } as const;
+  const profileHref = memberHref(post.owner_id);
   const [draft, setDraft] = useState(post.body);
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [reply, setReply] = useState<Comment | null>(null);
@@ -470,13 +472,8 @@ export function FeedPost({
           {!comments.length && <Copy>اكتب أول تعليق.</Copy>}
           {comments.map((comment) => (
             <View key={comment.id} style={{ paddingRight: comment.parent_id ? 16 : 0 }}>
-              <View className="flex-row items-center gap-2">
-                <ProfileAvatar path={comment.profiles?.avatar_path} size={28} />
-                <Copy>
-                  {comment.profiles?.name ?? 'عضو واصله'} ·{' '}
-                  {new Date(comment.created_at).toLocaleString('ar')}
-                </Copy>
-              </View>
+              <MemberLink id={comment.owner_id} name={comment.profiles?.name ?? 'عضو واصله'} avatar={comment.profiles?.avatar_path} size={28} />
+              <Copy>{new Date(comment.created_at).toLocaleString('ar')}</Copy>
               {comment.parent_id && (
                 <Copy>
                   رد على{' '}

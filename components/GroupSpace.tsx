@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { Input } from 'heroui-native';
 import { Action, Copy, Empty, Loading } from './SocialShell';
+import { MemberLink } from './MemberLink';
 import { bilt } from '@/lib/bilt';
 import type { Tables } from '@biltme/backend';
 export function GroupSpace({
@@ -288,7 +289,7 @@ export function GroupSpace({
               {posts.length ? (
                 posts.map((p) => (
                   <Post key={p.id}>
-                    <Copy>{author(p.owner_id)}</Copy>
+                    <MemberLink id={p.owner_id} name={author(p.owner_id)} />
                     <Copy>{p.body}</Copy>
                     <Action
                       secondary
@@ -301,9 +302,10 @@ export function GroupSpace({
                     {comments
                       .filter((c) => c.post_id === p.id)
                       .map((c) => (
-                        <Copy key={c.id}>
-                          {author(c.owner_id)}: {c.body}
-                        </Copy>
+                        <View key={c.id}>
+                          <MemberLink id={c.owner_id} name={author(c.owner_id)} />
+                          <Copy>{c.body}</Copy>
+                        </View>
                       ))}
                   </Post>
                 ))

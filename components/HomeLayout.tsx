@@ -33,6 +33,7 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { ProfileAvatar } from './ProfileAvatar';
+import { memberHref } from '@/lib/member';
 import { bilt } from '@/lib/bilt';
 import type { Section } from '@/lib/social';
 
@@ -193,21 +194,22 @@ export function HomeHeader({
   mobile,
   name,
   avatar,
-  signedIn,
+  userId,
   onHome,
 }: {
   desktop: boolean;
   mobile: boolean;
   name: string;
   avatar?: string | null;
-  signedIn: boolean;
+  userId?: string;
   onHome: () => void;
 }) {
+  const signedIn = Boolean(userId);
   const account = (
     <PressableFeedback
       accessibilityRole="button"
       accessibilityLabel={signedIn ? 'فتح الملف الشخصي' : 'تسجيل الدخول'}
-      onPress={() => router.push(signedIn ? '/profile' : signInHref())}
+      onPress={() => router.push(userId ? memberHref(userId) : signInHref())}
       style={styles.account}
     >
       <ProfileAvatar path={avatar} size={desktop ? 52 : 32} />

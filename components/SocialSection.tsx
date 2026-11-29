@@ -8,6 +8,7 @@ import { ProfileDetails, loadProfile } from './ProfileDetails';
 import { bilt } from '@/lib/bilt';
 import { loadSection, sections, type Section } from '@/lib/social';
 import { PostCollection } from './PostCollection';
+import { MessageInbox } from './MessageInbox';
 import { goBackOrReplace } from '@/lib/navigation';
 const empty: Partial<Record<Section, string>> = {
   photos: 'لا توجد صور بعد.',
@@ -35,7 +36,7 @@ export function SocialSection({ section }: { section: Section }) {
     [privacy, P] = useState(false);
   const refresh = useCallback(
     async (query = '') => {
-      if (!id) return;
+      if (!id || section === 'messages') return;
       L(true);
       E('');
       try {
@@ -72,6 +73,7 @@ export function SocialSection({ section }: { section: Section }) {
     B(false);
   }
   const selectedNote = rows.find((row) => row.id === notification);
+  if (id && section === 'messages') return <MessageInbox key={id} />;
   if (id && (section === 'photos' || section === 'videos' || section === 'memories')) {
     return <PostCollection key={`${section}:${id}`} id={id} kind={section} />;
   }

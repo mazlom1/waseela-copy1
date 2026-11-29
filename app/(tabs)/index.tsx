@@ -28,6 +28,7 @@ import {
 } from '@/components/HomeLayout';
 import { ProfileAvatar } from '@/components/ProfileAvatar';
 import { bilt } from '@/lib/bilt';
+import { memberHref } from '@/lib/member';
 const pageSize = 15;
 export default function Home() {
   const session = useSession();
@@ -256,7 +257,7 @@ export default function Home() {
               <PressableFeedback
                 accessibilityRole="button"
                 accessibilityLabel={session ? 'فتح الملف الشخصي' : 'تسجيل الدخول'}
-                onPress={() => (session ? router.push('/profile') : authenticate('login'))}
+                onPress={() => (id ? router.push(memberHref(id)) : authenticate('login'))}
               >
                 <ProfileAvatar path={currentProfile?.avatar_path} size={desktop ? 57 : 36} />
               </PressableFeedback>
@@ -476,7 +477,7 @@ export default function Home() {
           mobile={width < 800}
           name={name}
           avatar={currentProfile?.avatar_path}
-          signedIn={Boolean(session)}
+          userId={id}
           onHome={goHome}
         />
       )}
