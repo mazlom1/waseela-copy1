@@ -1,33 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ProfileAvatar } from './ProfileAvatar';
-import { Image, Platform, Pressable } from 'react-native';
+import { Image, Pressable } from 'react-native';
 import { Input } from 'heroui-native';
-import * as Picker from 'expo-image-picker';
+import * as Haptics from 'expo-haptics';
+import type { ImagePickerAsset } from 'expo-image-picker';
 import type { Tables } from '@biltme/backend';
 import { bilt } from '@/lib/bilt';
+import { chooseProfileImage, saveProfileImage } from '@/lib/profileAvatar';
 import { Action, Copy } from './SocialShell';
 
-const bucket = bilt.storage.from('profile-images');
-async function sign(path: string | null) {
-  if (!path) return null;
-  const result = await bucket.createSignedUrl(path, 300);
-  if (result.error) throw result.error;
-  return result.data.signedUrl;
-}
 export async function loadProfile(id: string) {
   const { data, error } = await bilt.from('profiles').select('*').eq('id', id).single();
   if (error) throw error;
-  const cover = await sign(data.cover_path);
-  return { data, cover };
-}
-
-async function chooseImage() {
-  const result = await Picker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    base64: true,
-    quality: 0.8,
-  });
-  return result.canceled ? null : result.assets[0];
+  const cover = data.cover_path
+    ? await bilt.storage.from('profile-images').createSignedUrl(data.cover_path, 300)
+    : null;
+  return { data, cover: cover?.data?.signedUrl, coverFailed: !!cover?.error };
 }
 
 export function ProfileDetails({
@@ -52,55 +40,32 @@ export function ProfileDetails({
       setError(
         e && typeof e === 'object' && 'message' in e ? String(e.message) : 'تعذّر حفظ التغييرات.',
       );
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setBusy(false);
     }
   }
-  const [draftAvatar, setDraftAvatar] = useState<Picker.ImagePickerAsset | null>(null);
+  const [draftAvatar, setDraftAvatar] = useState<ImagePickerAsset | null>(null);
+  useEffect(() => {
+    if (!draftAvatar?.file) return undefined;
+    return () => URL.revokeObjectURL(draftAvatar.uri);
+  }, [draftAvatar]);
   function pickAvatar() {
     void run(async () => {
-      const asset = await chooseImage();
+      const asset = await chooseProfileImage();
       if (asset) setDraftAvatar(asset);
     });
   }
-  async function upload(
-    field: 'avatar_path' | 'cover_path',
-    asset: Picker.ImagePickerAsset | null,
-  ) {
+  async function changeCover() {
+    const asset = await chooseProfileImage();
     if (!asset) return;
-    const file = field === 'avatar_path' && Platform.OS === 'web' ? asset.file : undefined;
-    const mime = file?.type || asset.mimeType;
-    const size =
-      file?.size ??
-      (asset.base64
-        ? Math.floor((asset.base64.length * 3) / 4) - (asset.base64.match(/=+$/)?.[0].length ?? 0)
-        : 0);
-    if (
-      !size ||
-      !mime ||
-      !['image/jpeg', 'image/png', 'image/webp'].includes(mime) ||
-      size > 5242880
-    )
-      throw new Error('اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز ٥ ميغابايت.');
-    const bytes = file
-      ? await file.arrayBuffer()
-      : Uint8Array.from(atob(asset.base64 ?? ''), (char) => char.charCodeAt(0)).buffer;
-    const path = `${profile.data.id}/${field}-${Date.now()}.${mime.split('/')[1]}`;
-    const uploaded = await bucket.upload(path, bytes, { contentType: mime });
-    if (uploaded.error) throw uploaded.error;
-    const saved = await bilt
-      .from('profiles')
-      .update(field === 'avatar_path' ? { avatar_path: path } : { cover_path: path })
-      .eq('id', profile.data.id)
-      .select('id')
-      .single();
-    if (saved.error) {
-      await bucket.remove([path]);
-      throw saved.error;
+    try {
+      await saveProfileImage(profile.data.id, asset, 'cover_path');
+      await refresh();
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } finally {
+      if (asset.file) URL.revokeObjectURL(asset.uri);
     }
-    const old = profile.data[field];
-    if (old) await bucket.remove([old]);
-    await refresh();
   }
   const fields: {
     label: string;
@@ -123,6 +88,7 @@ export function ProfileDetails({
           style={{ width: '100%', height: 140, borderRadius: 12 }}
         />
       )}
+      {profile.coverFailed && <Copy>تعذّر تحميل صورة الغلاف.</Copy>}
       <Pressable
         className="self-end"
         disabled={!editing || busy}
@@ -169,10 +135,11 @@ export function ProfileDetails({
                   .select('id')
                   .single();
                 if (saveError) throw saveError;
-                if (draftAvatar) await upload('avatar_path', draftAvatar);
-                else await refresh();
+                if (draftAvatar) await saveProfileImage(profile.data.id, draftAvatar);
+                await refresh();
                 setDraftAvatar(null);
                 edit(false);
+                void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
               })
             }
           />
@@ -205,8 +172,8 @@ export function ProfileDetails({
           <Action
             secondary
             disabled={busy}
-            label="تغيير صورة الغلاف"
-            onPress={() => void run(async () => upload('cover_path', await chooseImage()))}
+            label={busy ? 'جارٍ تحديث الغلاف…' : 'تغيير صورة الغلاف'}
+            onPress={() => void run(changeCover)}
           />
         </>
       )}
